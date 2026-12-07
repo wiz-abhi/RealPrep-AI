@@ -19,13 +19,16 @@ The Sarvam API key is required when either the LLM or speech provider uses Sarva
    ```
    SARVAM_API_KEY=sk_your_key_here
    # optional overrides:
-   SARVAM_CHAT_MODEL=sarvam-30b
-   SARVAM_REPORT_MODEL=sarvam-30b   # use sarvam-105b if your tier includes it
+   SARVAM_CHAT_MODEL=sarvam-105b-conversations
+   SARVAM_REPORT_MODEL=sarvam-105b
    SARVAM_MAX_TOKENS=4000           # starter tier caps at 4096
    ```
 
 > The Sarvam key stays **server-side only** — the client never sees it. With the
 > default `sarvam` speech provider, no client-side speech key is needed.
+
+Existing `sarvam-30b` or `sarvam-m` settings use the supported defaults shown above.
+See the [Sarvam V1 chat reference](https://docs.sarvam.ai/api-reference/chat/chat-completions-v1).
 
 ### Azure OpenAI
 
@@ -113,6 +116,6 @@ That's enough for a full voice interview.
 ## Troubleshooting
 
 - **`max_tokens exceeds ... 4096`** — lower `SARVAM_MAX_TOKENS` (starter tier caps at 4096).
-- **Reports fail / `Report model failed`** — your tier may not include `sarvam-105b`; set `SARVAM_REPORT_MODEL=sarvam-30b`.
+- **`Sarvam API 400`** — check that the chat and report models use the V1 model IDs shown above.
 - **VAD / streaming voice won't load** — clear a stale service worker (DevTools → Application → Service Workers) and hard-refresh.
 - **Neon `P1001` / can't reach DB** — add `?pgbouncer=true&connect_timeout=15` to `DATABASE_URL` (serverless cold starts).

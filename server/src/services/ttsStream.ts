@@ -76,10 +76,9 @@ export function registerTtsStream(io: Server) {
             const ws = state.sarvam;
             state.sarvam = null;
             state.pendingText = [];
-            if (ws) {
-                try { ws.removeAllListeners(); } catch { /* noop */ }
-                try { ws.close(); } catch { /* noop */ }
-            }
+            // Closing during CONNECTING emits an asynchronous error. Keep
+            // the handlers attached until the socket finishes closing.
+            ws?.close();
         };
 
         const sendConfig = (ws: WebSocket) => {
@@ -123,6 +122,7 @@ export function registerTtsStream(io: Server) {
             });
 
             ws.on('message', (raw: WebSocket.RawData) => {
+                if (state.sarvam !== ws) return;
                 let msg: any;
                 try { msg = JSON.parse(raw.toString()); } catch { return; }
                 if (msg?.type === 'audio' && msg.data?.audio) {
@@ -135,17 +135,16 @@ export function registerTtsStream(io: Server) {
             });
 
             ws.on('error', (err: Error) => {
+                if (state.sarvam !== ws) return;
                 console.error('Sarvam TTS WS error:', err.message);
                 socket.emit('tts:error', { message: 'Sarvam TTS connection failed' });
-                if (state.sarvam === ws) closeSarvam();
+                closeSarvam();
             });
 
             ws.on('close', () => {
                 if (state.sarvam === ws) {
                     state.sarvam = null;
-                    // Tell the client (deliberate closes remove listeners first,
-                    // so this only fires on unexpected upstream closes) — else
-                    // the client could wait on tts:final forever.
+                    // An unexpected close can leave the client waiting for tts:final.
                     socket.emit('tts:error', { message: 'TTS stream closed upstream' });
                 }
             });
@@ -197,10 +196,8 @@ export function registerTtsStream(io: Server) {
             const ws = state.stt;
             state.stt = null;
             if (ws) {
-                try { ws.removeAllListeners(); } catch { /* noop */ }
-                try { ws.close(); } catch { /* noop */ }
-                // Deliberate close does not emit 'close' after removeAllListeners,
-                // so tell the client explicitly (it decides whether to reopen).
+                ws.close();
+                // The detached socket's close handler ignores this event.
                 socket.emit('stt:closed');
             }
         };
@@ -227,6 +224,7 @@ export function registerTtsStream(io: Server) {
                 socket.emit('stt:ready');
             });
             ws.on('message', (raw: WebSocket.RawData) => {
+                if (state.stt !== ws) return;
                 let msg: any;
                 try { msg = JSON.parse(raw.toString()); } catch { return; }
                 if (msg?.type === 'data' && typeof msg.data?.transcript === 'string') {
@@ -238,9 +236,10 @@ export function registerTtsStream(io: Server) {
                 }
             });
             ws.on('error', (err: Error) => {
+                if (state.stt !== ws) return;
                 console.error('Sarvam STT WS error:', err.message);
                 socket.emit('stt:error', { message: 'Sarvam STT connection failed' });
-                if (state.stt === ws) closeStt();
+                closeStt();
             });
             ws.on('close', () => {
                 if (state.stt === ws) {

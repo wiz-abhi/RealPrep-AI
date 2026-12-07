@@ -115,8 +115,8 @@ cd server && npm test        # Vitest: timer/pause math, phase machine, payments
 | `SARVAM_API_KEY` | If using Sarvam | Used by the Sarvam LLM and Sarvam speech |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_CHAT_DEPLOYMENT` | If using Azure OpenAI | [Azure OpenAI setup](./API_SETUP.md#azure-openai) |
 | `AZURE_OPENAI_REPORT_DEPLOYMENT` | ❌ | Uses the chat deployment when unset |
-| `SARVAM_CHAT_MODEL` | ❌ | Interview-turn model (default `sarvam-30b`) |
-| `SARVAM_REPORT_MODEL` | ❌ | Report/plan model (default `sarvam-105b`; set to `sarvam-30b` on starter tier) |
+| `SARVAM_CHAT_MODEL` | ❌ | Interview-turn model (default `sarvam-105b-conversations`) |
+| `SARVAM_REPORT_MODEL` | ❌ | Report and improvement plan model (default `sarvam-105b`) |
 | `SARVAM_MAX_TOKENS` | ❌ | Per-request cap (default 4000; starter tier max is 4096) |
 | `PORT` | ❌ | Server port (default 3000) |
 | `FRONTEND_URL` | ❌ | Frontend URL for CORS + reset links (production) |

@@ -16,6 +16,14 @@ function reportResponse(value: unknown) {
     return Response.json({ choices: [{ message: { content: JSON.stringify(value) }, finish_reason: 'stop' }] });
 }
 
+function configureSarvam() {
+    vi.stubEnv('LLM_PROVIDER', undefined);
+    vi.stubEnv('SARVAM_API_KEY', 'sarvam-test-key');
+    vi.stubEnv('SARVAM_CHAT_MODEL', undefined);
+    vi.stubEnv('SARVAM_REPORT_MODEL', undefined);
+    vi.stubEnv('SARVAM_MAX_TOKENS', undefined);
+}
+
 function configureAzure() {
     vi.stubEnv('LLM_PROVIDER', 'azure-openai');
     vi.stubEnv('SARVAM_API_KEY', undefined);
@@ -51,8 +59,7 @@ afterEach(() => {
 
 describe('LLM provider selection', () => {
     it('defaults to Sarvam and preserves its request parameters', async () => {
-        vi.stubEnv('LLM_PROVIDER', undefined);
-        vi.stubEnv('SARVAM_API_KEY', 'sarvam-test-key');
+        configureSarvam();
         vi.stubEnv('SARVAM_REPORT_MODEL', 'sarvam-test-report');
         vi.stubEnv('SARVAM_MAX_TOKENS', '5000');
         const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reportResponse(report));
@@ -65,6 +72,55 @@ describe('LLM provider selection', () => {
         expect(JSON.parse(String(request?.body))).toMatchObject({
             model: 'sarvam-test-report', max_tokens: 4096, temperature: 0.3, reasoning_effort: null,
         });
+    });
+
+    it.each([undefined, 'sarvam-30b', 'sarvam-m'])('uses supported Sarvam models with configuration %s', async (model) => {
+        configureSarvam();
+        vi.stubEnv('SARVAM_CHAT_MODEL', model);
+        vi.stubEnv('SARVAM_REPORT_MODEL', model);
+        vi.stubEnv('SARVAM_MAX_TOKENS', '-1');
+        const fetchMock = vi.fn<typeof fetch>()
+            .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: 'Welcome!' } }] }))
+            .mockResolvedValueOnce(streamResponse(
+                'data: {"choices":[{"delta":{"content":"Tell me more."}}]}\n\ndata: [DONE]\n\n'
+            ))
+            .mockResolvedValueOnce(reportResponse(report));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(llm.generateInitialGreeting('Interview the candidate', 'Sample candidate')).resolves.toBe('Welcome!');
+        await expect(collectTurn()).resolves.toEqual(['Tell me more.']);
+        await expect(generateReportJson('Evaluate the interview', interviewReportSchema)).resolves.toMatchObject(report);
+        const requests = fetchMock.mock.calls.map(([, request]) => JSON.parse(String(request?.body)));
+        expect(requests.map(({ model }) => model)).toEqual([
+            'sarvam-105b-conversations', 'sarvam-105b-conversations', 'sarvam-105b',
+        ]);
+        expect(requests.map(({ max_tokens }) => max_tokens)).toEqual([4000, 2048, 4000]);
+    });
+
+    it.each([429, 503, 200])('recovers from a Sarvam stream failure before any text (HTTP %s)', async (status) => {
+        configureSarvam();
+        const fetchMock = vi.fn<typeof fetch>()
+            .mockResolvedValueOnce(new Response('data: [DONE]\n\n', { status }))
+            .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: 'Tell me more.' } }] }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(collectTurn()).resolves.toEqual(['Tell me more.']);
+        const [[, streamed], [, fallback]] = fetchMock.mock.calls;
+        const streamedBody = JSON.parse(String(streamed?.body));
+        expect(streamedBody.stream).toBe(true);
+        expect(JSON.parse(String(fallback?.body))).toMatchObject({
+            stream: false, model: streamedBody.model, messages: streamedBody.messages,
+        });
+        expect(fallback?.signal).toBe(streamed?.signal);
+    });
+
+    it('reports a rejected Sarvam request without resending it', async () => {
+        configureSarvam();
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 400 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(collectTurn()).rejects.toThrow('Sarvam stream 400');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('uses Azure deployments for reports and streamed turns', async () => {
@@ -162,14 +218,15 @@ describe('LLM provider selection', () => {
     });
 
     it.each([
-        ['', 'stream returned no text'],
         ['data: {"choices":[{"delta":{"content":"Partial"}}]}\n\n', 'ended before completion'],
         ['data: {"choices":[{"finish_reason":"content_filter"}]}\n\n', 'incomplete completion'],
         ['data: {"error":{"message":"private candidate text"}}\n\n', 'stream returned an error'],
     ])('reports Azure stream failure instead of completing the turn (%s)', async (events, error) => {
         configureAzure();
-        vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(streamResponse(events)));
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(streamResponse(events));
+        vi.stubGlobal('fetch', fetchMock);
         await expect(collectTurn()).rejects.toThrow(error);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('cancels the Azure stream when the downstream caller disconnects', async () => {

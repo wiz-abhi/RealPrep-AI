@@ -9,9 +9,29 @@ type Message = { role: Role; content: string };
 export type HistoryEntry = { role: string; parts: string };
 
 type ModelPurpose = 'chat' | 'report';
-type CompletionMessage = { content?: unknown; reasoning_content?: unknown };
+type CompletionMessage = { content?: unknown };
 type CompletionChoice = { message?: CompletionMessage; finish_reason?: string };
-const AZURE_REQUEST_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 60_000;
+const SARVAM_CHAT_MODEL = 'sarvam-105b-conversations';
+const SARVAM_REPORT_MODEL = 'sarvam-105b';
+
+class ChatHttpError extends Error {
+    constructor(message: string, readonly status: number) {
+        super(message);
+    }
+}
+
+class RecoverableStreamError extends Error {}
+
+function isTransientStatus(status: number): boolean {
+    return [408, 429, 500, 502, 503, 504].includes(status);
+}
+
+function sarvamModel(configured: string | undefined, defaultModel: string): string {
+    const model = configured?.trim();
+    // Older installations may still have these values set on the server.
+    return !model || model === 'sarvam-30b' || model === 'sarvam-m' ? defaultModel : model;
+}
 
 function requiredEnv(name: string): string {
     const value = process.env[name]?.trim();
@@ -53,8 +73,8 @@ function getProviderConfig(): {
         name: 'Sarvam',
         url: 'https://api.sarvam.ai/v1/chat/completions',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${requiredEnv('SARVAM_API_KEY')}` },
-        chatModel: process.env.SARVAM_CHAT_MODEL || 'sarvam-30b',
-        reportModel: process.env.SARVAM_REPORT_MODEL || 'sarvam-105b',
+        chatModel: sarvamModel(process.env.SARVAM_CHAT_MODEL, SARVAM_CHAT_MODEL),
+        reportModel: sarvamModel(process.env.SARVAM_REPORT_MODEL, SARVAM_REPORT_MODEL),
     };
 }
 
@@ -73,7 +93,10 @@ function chatRequest(purpose: ModelPurpose, messages: Message[], stream: boolean
         };
     }
 
-    const maxTokens = Math.min(Number(process.env.SARVAM_MAX_TOKENS) || 4000, 4096);
+    const configuredMaxTokens = Number(process.env.SARVAM_MAX_TOKENS);
+    const maxTokens = Number.isInteger(configuredMaxTokens) && configuredMaxTokens > 0
+        ? Math.min(configuredMaxTokens, 4096)
+        : 4000;
     return {
         name, url, headers,
         body: JSON.stringify({
@@ -85,20 +108,12 @@ function chatRequest(purpose: ModelPurpose, messages: Message[], stream: boolean
     };
 }
 
-// Pull usable text from a Sarvam message: prefer content, fall back to
-// reasoning_content if content came back empty (defensive against thinking mode).
-const messageText = (msg?: CompletionMessage): string => {
-    const content = typeof msg?.content === 'string' ? msg.content : '';
-    if (content.trim()) return content;
-    const reasoning = typeof msg?.reasoning_content === 'string' ? msg.reasoning_content : '';
-    // Never surface raw chain-of-thought to the candidate.
-    return reasoning.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-};
-
-async function callChat(purpose: ModelPurpose, messages: Message[], temperature = 0.7): Promise<string> {
+async function callChat(
+    purpose: ModelPurpose,
+    messages: Message[],
+    { temperature = 0.7, signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS), maxRetries = 3 } = {}
+): Promise<string> {
     const { name, url, headers, body } = chatRequest(purpose, messages, false, temperature);
-    const signal = name === 'Azure OpenAI' ? AbortSignal.timeout(AZURE_REQUEST_TIMEOUT_MS) : undefined;
-    const maxRetries = 3;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         let res: Response;
@@ -111,7 +126,7 @@ async function callChat(purpose: ModelPurpose, messages: Message[], temperature 
                 choice = data?.choices?.[0];
             }
         } catch (error) {
-            if (signal?.aborted || attempt === maxRetries) {
+            if (signal.aborted || attempt === maxRetries) {
                 if (error instanceof SyntaxError) throw new Error(`${name} returned invalid response JSON`);
                 throw error;
             }
@@ -120,18 +135,18 @@ async function callChat(purpose: ModelPurpose, messages: Message[], temperature 
         }
 
         if (res.ok) {
-            if (name === 'Sarvam') return messageText(choice?.message);
             const content = choice?.message?.content;
-            if (choice?.finish_reason !== 'stop' || typeof content !== 'string' || !content.trim()) {
-                throw new Error('Azure OpenAI returned an incomplete or empty completion');
+            if (typeof content !== 'string' || !content.trim() ||
+                (name === 'Azure OpenAI' && choice?.finish_reason !== 'stop')) {
+                throw new Error(`${name} returned an incomplete or empty completion`);
             }
             return content;
         }
 
         // Upstream error bodies can contain parts of the interview prompt.
         await res.body?.cancel().catch(() => {});
-        if (attempt === maxRetries || ![429, 500, 502, 503, 504].includes(res.status)) {
-            throw new Error(`${name} API ${res.status}`);
+        if (attempt === maxRetries || !isTransientStatus(res.status)) {
+            throw new ChatHttpError(`${name} API ${res.status}`, res.status);
         }
         console.warn(`${name} ${res.status}. Retrying in ${delay}ms... (${maxRetries - attempt} left)`);
         await delayFor(delay, undefined, { signal });
@@ -145,21 +160,17 @@ async function callChat(purpose: ModelPurpose, messages: Message[], temperature 
 async function* streamChat(
     purpose: ModelPurpose,
     messages: Message[],
-    signal?: AbortSignal
+    signal: AbortSignal
 ): AsyncGenerator<string> {
     const { name, url, headers, body } = chatRequest(purpose, messages, true, 0.7);
-    if (name === 'Azure OpenAI') {
-        const timeout = AbortSignal.timeout(AZURE_REQUEST_TIMEOUT_MS);
-        signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    }
     const res = await fetch(url, { method: 'POST', headers, body, redirect: 'error', signal });
 
     if (!res.ok) {
         await res.body?.cancel().catch(() => {});
-        throw new Error(`${name} stream ${res.status}`);
+        throw new ChatHttpError(`${name} stream ${res.status}`, res.status);
     }
     if (!res.body) {
-        throw new Error(`${name} stream: response has no body`);
+        throw new RecoverableStreamError(`${name} stream: response has no body`);
     }
 
     const reader = res.body.getReader();
@@ -183,7 +194,7 @@ async function* streamChat(
                 const data = line.slice(5).trim();
                 if (!data) continue;
                 if (data === '[DONE]') {
-                    if (!hasText) throw new Error(`${name} stream returned no text`);
+                    if (!hasText) throw new RecoverableStreamError(`${name} stream returned no text`);
                     if (name === 'Azure OpenAI' && !stopped) throw new Error('Azure OpenAI stream ended before completion');
                     return;
                 }
@@ -200,13 +211,13 @@ async function* streamChat(
                     stopped = true;
                 }
                 const delta: unknown = choice?.delta?.content;
-                if (typeof delta === 'string' && delta.length > 0) {
-                    if (delta.trim()) hasText = true;
+                if (typeof delta === 'string' && delta.length > 0 && (hasText || delta.trim())) {
+                    hasText = true;
                     yield delta;
                 }
             }
         }
-        if (!hasText) throw new Error(`${name} stream returned no text`);
+        if (!hasText) throw new RecoverableStreamError(`${name} stream returned no text`);
         if (name === 'Azure OpenAI' && !stopped) throw new Error('Azure OpenAI stream ended before completion');
     } finally {
         try {
@@ -255,7 +266,25 @@ class LlmService {
             ...historyToMessages(history),
             { role: 'user', content: input },
         ];
-        yield* streamChat(this.purpose, messages, signal);
+        const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+        const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+        let sentText = false;
+        try {
+            for await (const delta of streamChat(this.purpose, messages, requestSignal)) {
+                sentText = true;
+                yield delta;
+            }
+        } catch (error) {
+            const recoverable = error instanceof RecoverableStreamError || error instanceof TypeError ||
+                (error instanceof ChatHttpError && isTransientStatus(error.status));
+            if (sentText || requestSignal.aborted || !recoverable) throw error;
+
+            // The controller has already saved the user's answer. Recover inside
+            // this turn so the client doesn't send and save it a second time.
+            console.warn('Interview stream failed before the first reply. Trying a non-streaming completion.',
+                error instanceof Error ? error.message : undefined);
+            yield await callChat(this.purpose, messages, { signal: requestSignal, maxRetries: 0 });
+        }
     }
 
     async generateInitialGreeting(systemInstruction: string, context: string): Promise<string> {
@@ -284,7 +313,7 @@ Example structure (adapt to your persona):
         const messages: Message[] = [
             { role: 'user', content: prompt },
         ];
-        const text = await callChat(this.purpose, messages, 0.3);
+        const text = await callChat(this.purpose, messages, { temperature: 0.3 });
         return text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
     }
 }
