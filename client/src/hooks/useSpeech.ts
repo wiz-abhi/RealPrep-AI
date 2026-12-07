@@ -31,7 +31,6 @@ export const useSpeech = () => {
     // Optional streaming-TTS pipeline — only Sarvam implements it; Azure falls
     // back to whole-response playResponse (these fields are undefined for it).
     type EnqueueFn = ((text: string) => void) | undefined;
-    type PrimeFn = ((texts: string[]) => Promise<void>) | undefined;
     type ConnectFn = ((persona: string) => void) | undefined;
     type FlushFn = (() => void) | undefined;
     type DisconnectFn = (() => void) | undefined;
@@ -48,7 +47,6 @@ export const useSpeech = () => {
             stopRecording: azureSpeech.stopListening,
             playResponse: azureSpeech.playResponse,
             enqueueSpeech: undefined as EnqueueFn,
-            primeFillers: undefined as PrimeFn,
             connectStreaming: undefined as ConnectFn,
             flushSpeech: undefined as FlushFn,
             disconnectStreaming: undefined as DisconnectFn,
@@ -70,7 +68,6 @@ export const useSpeech = () => {
         stopRecording: sarvamSpeech.stopRecording,
         playResponse: sarvamSpeech.playResponse,
         enqueueSpeech: sarvamSpeech.enqueueSpeech as EnqueueFn,
-        primeFillers: sarvamSpeech.primeFillers as PrimeFn,
         connectStreaming: sarvamSpeech.connectStreaming as ConnectFn,
         flushSpeech: sarvamSpeech.flushSpeech as FlushFn,
         disconnectStreaming: sarvamSpeech.disconnectStreaming as DisconnectFn,

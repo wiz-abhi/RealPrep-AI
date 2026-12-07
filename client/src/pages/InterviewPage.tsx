@@ -10,14 +10,6 @@ import { Mic, MicOff, Square, Code, MessageSquare, X, Send, Clock, Radio } from 
 import { AIInterviewerAvatar } from '../components/ui/AIInterviewerAvatar';
 import { SimpleMarkdown } from '../components/ui/SimpleMarkdown';
 
-// Short persona-matched acknowledgements played instantly while the LLM thinks.
-// Kept brief so they don't overrun the first real sentence of the response.
-const FILLERS = {
-    technical: ['Mm-hmm, let me think about that.', 'Right, okay.', 'Got it, one second.', 'Interesting, let me see.'],
-    behavioral: ['Mm-hmm, thank you for sharing that.', 'I see, okay.', 'That makes sense, let me think.', 'Right, got it.'],
-    systemDesign: ['Okay, interesting. Let me consider that.', 'Right, let me think.', 'Mm-hmm, I see.', 'Got it, one moment.'],
-};
-
 export const InterviewPage = () => {
     const { sessionId } = useParams<{ sessionId: string }>();
     const navigate = useNavigate();
@@ -33,7 +25,6 @@ export const InterviewPage = () => {
     // Pause/resume — freezes the (server-authoritative) clock and blocks input.
     const [isPaused, setIsPaused] = useState(false);
     const pausedRef = useRef(false);
-    const fillerCountRef = useRef(0);
     // Phase 3: interview-plan progress chip + last code-execution result panel.
     const [phaseLabel, setPhaseLabel] = useState<string>('');
     const [codeExecution, setCodeExecution] = useState<any>(null);
@@ -60,8 +51,6 @@ export const InterviewPage = () => {
     // True after the user interrupts the AI (barge-in / Escape / pause) —
     // silences the remainder of the current turn's streaming speech.
     const speechCancelledRef = useRef(false);
-    // Guards filler pre-synthesis against StrictMode double-mount.
-    const primedRef = useRef(false);
 
     const {
         transcript,
@@ -73,7 +62,6 @@ export const InterviewPage = () => {
         stopRecording,
         playResponse,
         enqueueSpeech,
-        primeFillers,
         connectStreaming,
         flushSpeech,
         disconnectStreaming,
@@ -151,15 +139,6 @@ export const InterviewPage = () => {
 
                 // Open the low-latency streaming-TTS connection for this persona.
                 if (connectStreaming) connectStreaming(mappedType);
-                // Pre-synthesize this persona's filler clips as a REST fallback
-                // (used only if the stream isn't ready). primedRef stops
-                // StrictMode's double effect from racing 8 concurrent TTS calls.
-                if (primeFillers && !primedRef.current) {
-                    primedRef.current = true;
-                    const fillers = FILLERS[mappedType as keyof typeof FILLERS] || FILLERS.technical;
-                    primeFillers(fillers).catch(() => { /* non-fatal */ });
-                }
-
                 // Load existing transcript
                 if (session.transcript && session.transcript.length > 0) {
                     setMessages(session.transcript.map((t: any) => ({
@@ -492,15 +471,13 @@ export const InterviewPage = () => {
         // Speech strategy:
         //  - Sarvam → streaming pipeline (enqueueSpeech): synthesizes sentences
         //    ahead while the current one plays, so audio is gap-free and the
-        //    first clip starts almost immediately. Fillers are pre-cached.
+        //    first clip starts as soon as the first usable text arrives.
         //  - Azure  → sequential awaited playResponse (its SDK streams natively).
         const usePipeline = speechProvider === 'sarvam' && voiceMode && !!enqueueSpeech;
         const useChunkedTTS = speechProvider === 'azure' && voiceMode;
         const wantsTTS = usePipeline || useChunkedTTS;
 
         // Azure sequential worker: plays queued chunks one at a time.
-        // (Declared BEFORE speakChunk/the filler call — referencing it earlier
-        // was a TDZ ReferenceError that bricked Azure voice turns.)
         const drainTTS = async () => {
             if (ttsWorkerRunning || !voiceMode) return;
             ttsWorkerRunning = true;
@@ -533,18 +510,6 @@ export const InterviewPage = () => {
                 void drainTTS();
             }
         };
-
-        // ── Phase 2.4: conversational filler ──
-        // A short persona-matched acknowledgement the instant the user finishes,
-        // so the AI "reacts" immediately while the LLM is still thinking. For
-        // Sarvam this plays from cache (no network wait); it's first in order so
-        // it never races the real response.
-        if (wantsTTS) {
-            const fillers = FILLERS[interviewType as keyof typeof FILLERS] || FILLERS.technical;
-            const filler = fillers[fillerCountRef.current % fillers.length];
-            fillerCountRef.current += 1;
-            speakChunk(filler);
-        }
 
         // Extract speakable chunks from ttsBuffer as text streams in.
         // The FIRST chunk breaks on the earliest clause boundary (comma/colon/
@@ -636,6 +601,7 @@ export const InterviewPage = () => {
                         }
                     } else if (evt.type === 'done') {
                         completed = true;
+                        if (typeof evt.phaseLabel === 'string' && evt.phaseLabel) setPhaseLabel(evt.phaseLabel);
                         if (typeof evt.response === 'string' && evt.response.length > 0) {
                             aiFullText = evt.response;
                             updateAiMessage(aiFullText);
@@ -671,7 +637,7 @@ export const InterviewPage = () => {
             request.abort();
             setIsLoading(false);
         }
-    }, [sessionId, voiceMode, playResponse, enqueueSpeech, flushSpeech, stopSpeaking, isLoading, speechProvider, interviewType]);
+    }, [sessionId, voiceMode, playResponse, enqueueSpeech, flushSpeech, stopSpeaking, isLoading, speechProvider]);
 
     // Track the last sent transcript to prevent duplicate sends
     const lastSentTranscript = useRef<string>('');
@@ -742,9 +708,9 @@ export const InterviewPage = () => {
         }
     }, [sessionId, voiceMode, playResponse, isCodeSubmitting]);
 
-    // Auto-detect coding questions and open editor
+    // Auto-open the editor for coding questions on desktop only
     useEffect(() => {
-        if (messages.length === 0) return;
+        if (!window.matchMedia('(min-width: 48rem) and (hover: hover) and (pointer: fine)').matches || messages.length === 0) return;
         const lastMessage = messages[messages.length - 1];
         if (lastMessage.sender === 'ai') {
             const codingKeywords = [

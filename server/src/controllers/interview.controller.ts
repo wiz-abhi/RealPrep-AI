@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { llm, generateReportJson, extractJsonObject } from '../services/llm';
+import { questionDiscipline, readInterviewTurn } from '../services/interviewTurn';
 import { buildInitialGreeting, INTERVIEWER_PERSONAS } from '../services/personas';
 import { runCode, isRunnable, formatExecutionForPrompt } from '../services/executor';
 import prisma from '../db';
@@ -586,6 +587,7 @@ Respond with ONLY a JSON array of strings, like: ["JavaScript", "React", "Node.j
                         durationMinutes: parsedDuration,
                         plan,
                         openingSmallTalk: true,
+                        pendingInterviewQuestion: initialMessage,
                         progress: { questionsAsked: 0 },
                     },
                 },
@@ -777,6 +779,36 @@ export const resumeSession = async (req: Request, res: Response) => {
     }
 };
 
+function pendingInterviewQuestion(feedback: any, history: Array<{ sender: string; text: string }>): string {
+    return typeof feedback?.pendingInterviewQuestion === 'string'
+        ? feedback.pendingInterviewQuestion
+        : history.slice().reverse().find(turn => turn.sender === 'ai')?.text || '';
+}
+
+async function saveInterviewReply(
+    sessionId: string,
+    feedback: any,
+    pendingQuestion: string,
+    response: string,
+    advanced: boolean
+): Promise<string> {
+    // The candidate can pause or sync their timer while the model is streaming.
+    const latest = await prisma.session.findUnique({ where: { id: sessionId } });
+    const recentFeedback = (latest?.feedback as typeof feedback) ?? feedback;
+    const priorQuestions = Number(recentFeedback?.progress?.questionsAsked) || 0;
+    const updatedFeedback = {
+        ...recentFeedback,
+        pendingInterviewQuestion: advanced ? response : pendingQuestion || response,
+        progress: { questionsAsked: priorQuestions + Number(advanced) },
+    };
+    await prisma.$transaction([
+        prisma.transcript.create({ data: { sessionId, sender: 'ai', text: response } }),
+        prisma.session.update({ where: { id: sessionId, status: 'active' }, data: { feedback: updatedFeedback } }),
+    ]);
+    if (advanced) maybeUpdateRollingSummary(sessionId, updatedFeedback, priorQuestions + 1);
+    return phaseLabelFrom(updatedFeedback);
+}
+
 export const chat = async (req: Request, res: Response) => {
     try {
         const { sessionId, message } = req.body || {};
@@ -791,25 +823,6 @@ export const chat = async (req: Request, res: Response) => {
         // Cap incoming message size to guard against abuse.
         const trimmedMessage = String(message).slice(0, 8000);
         const feedback = session.feedback as any;
-        const priorQuestionsAsked = Number(feedback?.progress?.questionsAsked) || 0;
-
-        // Single non-blocking feedback update: progress increment.
-        {
-            prisma.session
-                .update({
-                    where: { id: sessionId },
-                    data: {
-                        feedback: {
-                            ...feedback,
-                            progress: { questionsAsked: priorQuestionsAsked + 1 },
-                        },
-                    },
-                })
-                .catch((err) => console.error('Failed to update session progress:', err));
-        }
-
-        maybeUpdateRollingSummary(sessionId, feedback, priorQuestionsAsked + 1);
-
         await retryDbOperation(() =>
             prisma.transcript.create({
                 data: { sessionId, sender: 'user', text: trimmedMessage },
@@ -839,16 +852,20 @@ export const chat = async (req: Request, res: Response) => {
         const { remainingSeconds, totalDurationSeconds } = computeRemainingSeconds(feedback);
         const turnContext = buildTurnContext(feedback, remainingSeconds, totalDurationSeconds);
 
-        const aiResponse = await llm.generateInterviewResponse(
-            systemInstruction + turnContext,
+        const pendingQuestion = pendingInterviewQuestion(feedback, history);
+        const rawReply = await llm.generateInterviewResponse(
+            systemInstruction + turnContext + questionDiscipline(pendingQuestion),
             conversation,
             trimmedMessage
         );
-        const cleanedAiResponse = cleanInterviewerPrefix(aiResponse);
-
-        await prisma.transcript.create({
-            data: { sessionId, sender: 'ai', text: cleanedAiResponse },
-        });
+        let advanced = false;
+        let reply = '';
+        for await (const event of readInterviewTurn([rawReply], pendingQuestion, remainingSeconds <= 120)) {
+            if ('action' in event) advanced = event.action === 'ADVANCE';
+            else reply += event.text;
+        }
+        const cleanedAiResponse = cleanInterviewerPrefix(reply);
+        const phaseLabel = await saveInterviewReply(sessionId, feedback, pendingQuestion, cleanedAiResponse, advanced);
 
         res.json({
             success: true,
@@ -856,10 +873,7 @@ export const chat = async (req: Request, res: Response) => {
                 response: cleanedAiResponse,
                 remainingSeconds,
                 totalDurationSeconds,
-                phaseLabel: phaseLabelFrom({
-                    ...feedback,
-                    progress: { questionsAsked: priorQuestionsAsked + 1 },
-                }),
+                phaseLabel,
             },
         });
     } catch (error) {
@@ -891,26 +905,6 @@ export const chatStream = async (req: Request, res: Response) => {
 
         const trimmedMessage = String(message).slice(0, 8000);
         const feedback = session.feedback as any;
-        const priorQuestionsAsked = Number(feedback?.progress?.questionsAsked) || 0;
-
-        // Single non-blocking feedback update: progress increment.
-        {
-            prisma.session
-                .update({
-                    where: { id: sessionId },
-                    data: {
-                        feedback: {
-                            ...feedback,
-                            progress: { questionsAsked: priorQuestionsAsked + 1 },
-                        },
-                    },
-                })
-                .catch((err) => console.error('Failed to update session progress:', err));
-        }
-
-        maybeUpdateRollingSummary(sessionId, feedback, priorQuestionsAsked + 1);
-
-        // Persist the user turn immediately (matches non-streaming behavior).
         await retryDbOperation(() =>
             prisma.transcript.create({
                 data: { sessionId, sender: 'user', text: trimmedMessage },
@@ -937,10 +931,8 @@ export const chatStream = async (req: Request, res: Response) => {
 
         const { remainingSeconds, totalDurationSeconds } = computeRemainingSeconds(feedback);
         const turnContext = buildTurnContext(feedback, remainingSeconds, totalDurationSeconds);
-        const phaseLabel = phaseLabelFrom({
-            ...feedback,
-            progress: { questionsAsked: priorQuestionsAsked + 1 },
-        });
+        const pendingQuestion = pendingInterviewQuestion(feedback, history);
+        const phaseLabel = phaseLabelFrom(feedback);
 
         // The client can disconnect while the transcript is being loaded.
         if (res.destroyed) return;
@@ -965,26 +957,26 @@ export const chatStream = async (req: Request, res: Response) => {
         }, 15000);
 
         let fullResponse = '';
+        let advanced = false;
         try {
-            for await (const delta of llm.generateInterviewResponseStream(
-                systemInstruction + turnContext,
+            const chunks = llm.generateInterviewResponseStream(
+                systemInstruction + turnContext + questionDiscipline(pendingQuestion),
                 conversation,
                 trimmedMessage,
                 abortController.signal
-            )) {
-                fullResponse += delta;
-                send({ type: 'delta', text: delta });
+            );
+            for await (const event of readInterviewTurn(chunks, pendingQuestion, remainingSeconds <= 120)) {
+                if ('action' in event) {
+                    advanced = event.action === 'ADVANCE';
+                } else {
+                    fullResponse += event.text;
+                    send({ type: 'delta', text: event.text });
+                }
             }
 
             const cleaned = cleanInterviewerPrefix(fullResponse);
-            try {
-                await prisma.transcript.create({
-                    data: { sessionId, sender: 'ai', text: cleaned },
-                });
-            } catch (err) {
-                console.error('Failed to persist AI transcript:', err);
-            }
-            send({ type: 'done', response: cleaned, phaseLabel });
+            const updatedPhase = await saveInterviewReply(sessionId, feedback, pendingQuestion, cleaned, advanced);
+            send({ type: 'done', response: cleaned, phaseLabel: updatedPhase });
         } catch (err) {
             console.error('Chat stream inner error:', err);
             // Persist whatever the candidate already saw/heard — otherwise the
@@ -1062,7 +1054,7 @@ Provide a brief, conversational evaluation as an interviewer would. Include:
 1. Whether the solution runs correctly (reference the actual execution results — if it errored or crashed, point to the specific error)
 2. Time and space complexity (if applicable)
 3. Code quality observations
-4. One specific follow-up question or suggestion for improvement
+4. End with one specific follow-up question about their solution
 
 Keep your response concise (2-4 short paragraphs) and conversational, as if speaking in an interview.
 Do NOT use markdown headers or bullet points — speak naturally.`;
@@ -1078,9 +1070,7 @@ Do NOT use markdown headers or bullet points — speak naturally.`;
         );
         const cleanedEvaluation = cleanInterviewerPrefix(evaluation);
 
-        await prisma.transcript.create({
-            data: { sessionId, sender: 'ai', text: cleanedEvaluation },
-        });
+        await saveInterviewReply(sessionId, feedback, '', cleanedEvaluation, true);
 
         res.json({
             success: true,

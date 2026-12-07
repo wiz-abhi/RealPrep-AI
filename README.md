@@ -14,7 +14,6 @@ An advanced, AI-powered mock-interview platform with **real-time streaming voice
 - **Streaming responses** — The AI's reply streams token-by-token (SSE) and is spoken as it's generated, sentence by sentence — no waiting for the full answer.
 - **Hands-free mode (VAD)** — In-browser Voice Activity Detection (Silero) auto-detects when you start and stop talking. No push-to-talk needed.
 - **Barge-in** — Interrupt the AI mid-sentence just by speaking; it stops and listens.
-- **Conversational fillers** — Pre-cached persona acknowledgements ("Mm-hmm, let me think…") play instantly so the AI reacts the moment you finish.
 - **Pause / Resume** — Freeze the interview (and its timer) any time; resume exactly where you left off.
 - **Multiple personas** — Technical (Friday), Behavioral (Michael Torres), System Design (Alex Rivera) — each with a distinct voice.
 

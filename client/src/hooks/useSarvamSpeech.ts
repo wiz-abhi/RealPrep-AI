@@ -30,10 +30,6 @@ let speechEpoch = 0;
 let synthQueue: Promise<{ bytes: Uint8Array; mime: string } | null>[] = [];
 let playbackRunning = false;
 
-// Cache of pre-synthesized fixed phrases (fillers) → instant playback, no
-// network round-trip. Keyed by the exact text.
-const audioCache = new Map<string, { bytes: Uint8Array; mime: string }>();
-
 const getPersona = (): string => localStorage.getItem('active_interview_persona') || 'technical';
 
 const getAuthHeaders = (): Record<string, string> => {
@@ -55,8 +51,6 @@ const fetchTTSBytes = async (
     epoch: number
 ): Promise<{ bytes: Uint8Array; mime: string } | null> => {
     if (!text.trim()) return null;
-    const cached = audioCache.get(text);
-    if (cached) return cached;
     try {
         const res = await fetch(`${API_BASE_URL}/api/speech/tts`, {
             method: 'POST',
@@ -196,23 +190,8 @@ export const useSarvamSpeech = () => {
     }, [runPlayback]);
 
     /**
-     * Pre-synthesize fixed phrases (filler clips) so they play instantly later
-     * with no network round-trip. Call once when the interview loads.
-     */
-    const primeFillers = useCallback(async (texts: string[]) => {
-        const epoch = speechEpoch;
-        await Promise.all(
-            texts.map(async (t) => {
-                if (audioCache.has(t)) return;
-                const bytes = await fetchTTSBytes(t, epoch);
-                if (bytes) audioCache.set(t, bytes);
-            })
-        );
-    }, []);
-
-    /**
-     * One-shot playback of a full text (used by non-pipelined callers, e.g. the
-     * "Repeat" button and greeting auto-play). Interrupts anything playing.
+     * One-shot playback of a full text (used by non-pipelined callers, including
+     * greeting auto-play). Interrupts anything playing.
      */
     const playResponse = useCallback(async (text: string): Promise<void> => {
         if (!text.trim()) return;
@@ -391,7 +370,6 @@ export const useSarvamSpeech = () => {
         stopRecording,
         playResponse,
         enqueueSpeech,
-        primeFillers,
         connectStreaming,
         flushSpeech,
         disconnectStreaming,
