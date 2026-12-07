@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import rateLimit from 'express-rate-limit';
+import { validateLlmConfig } from './src/services/llm';
 
 dotenv.config();
 
@@ -16,9 +17,10 @@ if (
     process.exit(1);
 }
 
-// Warn (but don't crash) if the LLM key is missing — some flows still work without it.
-if (!process.env.SARVAM_API_KEY) {
-    console.warn('WARNING: SARVAM_API_KEY is not set — interview endpoints will fail until it is.');
+try {
+    validateLlmConfig();
+} catch (error) {
+    console.warn('WARNING: Invalid LLM configuration.', error instanceof Error ? error.message : error);
 }
 
 // Get frontend origin from environment or use defaults

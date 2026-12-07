@@ -1,16 +1,17 @@
 # API Configuration Guide
 
-RealPrep AI (v2.0) uses **Sarvam AI** for the LLM and speech, with optional
-**Azure Speech** as an alternative voice provider. Payments (optional) use
+RealPrep AI (v2.0) defaults to **Sarvam AI** for the LLM and speech.
+**Azure OpenAI** and **Azure Speech** are independently configurable. Payments (optional) use
 **Razorpay**, and password-reset emails use
 any SMTP server.
 
 ---
 
-## 1. Sarvam AI  (required)
+## 1. LLM providers
 
-**Purpose**: LLM (interview turns, reports, plans) **and** speech (Saaras STT +
-Bulbul TTS, proxied through the server).
+### Sarvam AI (default)
+
+The Sarvam API key is required when either the LLM or speech provider uses Sarvam.
 
 **Setup**
 1. Get a key from the [Sarvam dashboard](https://dashboard.sarvam.ai).
@@ -25,6 +26,27 @@ Bulbul TTS, proxied through the server).
 
 > The Sarvam key stays **server-side only** — the client never sees it. With the
 > default `sarvam` speech provider, no client-side speech key is needed.
+
+### Azure OpenAI
+
+In `server/.env`, set:
+
+```env
+LLM_PROVIDER=azure-openai
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com
+AZURE_OPENAI_API_KEY=your_resource_key
+AZURE_OPENAI_CHAT_DEPLOYMENT=your_chat_deployment
+# AZURE_OPENAI_REPORT_DEPLOYMENT=your_report_deployment
+```
+
+Use the resource's base HTTPS endpoint and the deployment name shown in Azure.
+Use a deployment that supports system messages and streaming in the Azure
+OpenAI v1 Chat Completions API. A low-latency chat model is a good fit for live
+interviews. You can use a separate deployment for reports and improvement
+plans, which otherwise use the chat deployment. Azure OpenAI requests have a
+60-second deadline.
+Restart the server after editing the configuration. Set `LLM_PROVIDER=sarvam`
+to switch back. The LLM setting is independent of the speech setting.
 
 ---
 

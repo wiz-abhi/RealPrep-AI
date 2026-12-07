@@ -39,6 +39,7 @@ export const InterviewPage = () => {
     const [codeExecution, setCodeExecution] = useState<any>(null);
     const [textInput, setTextInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [chatError, setChatError] = useState(false);
     const [isCodeSubmitting, setIsCodeSubmitting] = useState(false);
     const [showEndModal, setShowEndModal] = useState(false);
     const [sessionLoading, setSessionLoading] = useState(true);
@@ -479,6 +480,7 @@ export const InterviewPage = () => {
             { sender: 'ai', text: '', timestamp: new Date(), streaming: true },
         ]);
         setTextInput('');
+        setChatError(false);
         setIsLoading(true);
 
         // Streaming accumulators (kept in closure to avoid stale React state).
@@ -581,6 +583,7 @@ export const InterviewPage = () => {
             });
         };
 
+        const request = new AbortController();
         try {
             const token = localStorage.getItem('token');
             const res = await fetch(`${API_BASE_URL}/api/interview/chat-stream`, {
@@ -590,6 +593,7 @@ export const InterviewPage = () => {
                     'Authorization': `Bearer ${token}`,
                 },
                 body: JSON.stringify({ sessionId, message: text }),
+                signal: request.signal,
             });
 
             if (!res.ok || !res.body) {
@@ -599,6 +603,7 @@ export const InterviewPage = () => {
             const reader = res.body.getReader();
             const decoder = new TextDecoder();
             let buffer = '';
+            let completed = false;
 
             while (true) {
                 const { done, value } = await reader.read();
@@ -613,51 +618,59 @@ export const InterviewPage = () => {
                     if (!eventChunk.startsWith('data:')) continue;
                     const dataStr = eventChunk.slice(5).trim();
                     if (!dataStr) continue;
+                    let evt;
                     try {
-                        const evt = JSON.parse(dataStr);
-                        if (evt.type === 'meta' && typeof evt.phaseLabel === 'string' && evt.phaseLabel) {
-                            setPhaseLabel(evt.phaseLabel);
-                        } else if (evt.type === 'delta' && typeof evt.text === 'string') {
-                            aiFullText += evt.text;
-                            updateAiMessage(aiFullText);
-                            if (wantsTTS) {
-                                ttsBuffer += evt.text;
-                                flushSentences();
-                            }
-                        } else if (evt.type === 'done') {
-                            if (typeof evt.response === 'string' && evt.response.length > 0) {
-                                aiFullText = evt.response;
-                                updateAiMessage(aiFullText);
-                            }
-                            if (wantsTTS) {
-                                const remainder = ttsBuffer.trim();
-                                if (remainder.length > 0) {
-                                    speakChunk(remainder);
-                                    ttsBuffer = '';
-                                }
-                                // Flush the streaming connection so Sarvam emits
-                                // any remaining buffered audio for this turn —
-                                // unless the user already interrupted it.
-                                if (usePipeline && flushSpeech && !speechCancelledRef.current) flushSpeech();
-                            } else if (voiceMode && aiFullText.length > 0) {
-                                // Fallback (no chunked path): play the whole thing at once.
-                                void playResponse(aiFullText);
-                            }
-                        } else if (evt.type === 'error') {
-                            console.error('Server stream error:', evt.message);
+                        evt = JSON.parse(dataStr);
+                    } catch (error) {
+                        console.error('Invalid interview stream event:', error);
+                        continue;
+                    }
+                    if (evt?.type === 'error') throw new Error(evt.message || 'Interview stream failed');
+                    if (!evt) continue;
+                    if (evt.type === 'meta' && typeof evt.phaseLabel === 'string' && evt.phaseLabel) {
+                        setPhaseLabel(evt.phaseLabel);
+                    } else if (evt.type === 'delta' && typeof evt.text === 'string') {
+                        aiFullText += evt.text;
+                        updateAiMessage(aiFullText);
+                        if (wantsTTS) {
+                            ttsBuffer += evt.text;
+                            flushSentences();
                         }
-                    } catch (e) {
-                        console.error('SSE parse error:', e, dataStr);
+                    } else if (evt.type === 'done') {
+                        completed = true;
+                        if (typeof evt.response === 'string' && evt.response.length > 0) {
+                            aiFullText = evt.response;
+                            updateAiMessage(aiFullText);
+                        }
+                        if (wantsTTS) {
+                            const remainder = ttsBuffer.trim();
+                            if (remainder.length > 0) {
+                                speakChunk(remainder);
+                                ttsBuffer = '';
+                            }
+                            // Flush the streaming connection so Sarvam emits
+                            // any remaining buffered audio for this turn —
+                            // unless the user already interrupted it.
+                            if (usePipeline && flushSpeech && !speechCancelledRef.current) flushSpeech();
+                        } else if (voiceMode && aiFullText.length > 0) {
+                            // Fallback (no chunked path): play the whole thing at once.
+                            void playResponse(aiFullText);
+                        }
                     }
                 }
             }
+            if (!completed) throw new Error('Interview stream ended early');
         } catch (error) {
             console.error('Streaming chat error:', error);
+            setChatError(true);
+            ttsAborted = true;
+            stopSpeaking();
             // If we never got any text, remove the empty placeholder.
             if (aiFullText.length === 0) {
                 setMessages(prev => prev.slice(0, -1));
             }
         } finally {
+            request.abort();
             setIsLoading(false);
         }
     }, [sessionId, voiceMode, playResponse, enqueueSpeech, flushSpeech, stopSpeaking, isLoading, speechProvider, interviewType]);
@@ -1055,6 +1068,12 @@ export const InterviewPage = () => {
                     <div className="px-6 py-2 bg-white/5 text-xs text-white/50 border-b border-white/5">⚠ {audioError}</div>
                 )
             }
+
+            {chatError && (
+                <div role="alert" className="px-6 py-2 bg-white/5 text-xs text-white/70 border-b border-white/5">
+                    The interviewer couldn’t finish its response. You can continue the interview.
+                </div>
+            )}
 
             {/* Main Area */}
             <div className="flex-1 flex overflow-hidden pt-2">

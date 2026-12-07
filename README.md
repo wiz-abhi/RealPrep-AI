@@ -41,7 +41,7 @@ An advanced, AI-powered mock-interview platform with **real-time streaming voice
 | **Frontend** | React 19 (Vite), TypeScript, TailwindCSS, Framer Motion, Recharts |
 | **Backend** | Node.js, Express 5, Prisma ORM |
 | **Database** | PostgreSQL (Neon) |
-| **LLM** | **Sarvam AI** (`sarvam-30b` for turns, `sarvam-105b` for reports) |
+| **LLM** | **Sarvam AI** by default, with **Azure OpenAI** as an option |
 | **Speech** | **Sarvam** Saaras (STT) + Bulbul (TTS), server-proxied · Azure optional |
 | **Voice UX** | Silero VAD (`@ricky0123/vad-web`), SSE streaming, sentence-pipelined TTS |
 | **Code exec** | Piston API |
@@ -55,7 +55,7 @@ An advanced, AI-powered mock-interview platform with **real-time streaming voice
 
 - **Node.js** v20 or higher
 - **PostgreSQL** database (local or cloud: Neon, Supabase, etc.)
-- A **Sarvam AI** API key ([dashboard.sarvam.ai](https://dashboard.sarvam.ai))
+- Provider credentials for your [LLM and speech configuration](./API_SETUP.md)
 - (Optional) Razorpay keys for payments, SMTP for password-reset emails
 
 ---
@@ -109,7 +109,10 @@ cd server && npm test        # Vitest: timer/pause math, phase machine, payments
 |----------|----------|-------------|
 | `DATABASE_URL` | ✅ | PostgreSQL connection string (Neon: add `?pgbouncer=true&connect_timeout=15`) |
 | `JWT_SECRET` | ✅ | Secret for JWT signing (server refuses to start in prod without a real one) |
-| `SARVAM_API_KEY` | ✅ | Sarvam AI key — powers LLM + STT/TTS |
+| `LLM_PROVIDER` | ❌ | `sarvam` (default) or `azure-openai` |
+| `SARVAM_API_KEY` | If using Sarvam | Used by the Sarvam LLM and Sarvam speech |
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_CHAT_DEPLOYMENT` | If using Azure OpenAI | [Azure OpenAI setup](./API_SETUP.md#azure-openai) |
+| `AZURE_OPENAI_REPORT_DEPLOYMENT` | ❌ | Uses the chat deployment when unset |
 | `SARVAM_CHAT_MODEL` | ❌ | Interview-turn model (default `sarvam-30b`) |
 | `SARVAM_REPORT_MODEL` | ❌ | Report/plan model (default `sarvam-105b`; set to `sarvam-30b` on starter tier) |
 | `SARVAM_MAX_TOKENS` | ❌ | Per-request cap (default 4000; starter tier max is 4096) |
@@ -148,7 +151,7 @@ RealPrep-AI/
 │       ├── controllers/          # interview, speech, auth, payment, resume, user
 │       ├── middleware/           # auth, validate (Zod)
 │       ├── routes/               # API routes (all interview routes authenticated)
-│       ├── services/             # sarvam (LLM + streaming), executor (Piston),
+│       ├── services/             # llm (LLM + streaming), executor (Piston),
 │       │                         #   personas, mailer
 │       ├── schemas.ts            # Zod request schemas
 │       ├── utils/payment.ts      # Razorpay signature + credit math

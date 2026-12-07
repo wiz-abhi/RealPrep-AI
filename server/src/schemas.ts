@@ -47,3 +47,47 @@ export const chatSchema = z.object({
     sessionId: z.string().uuid(),
     message: z.string().min(1).max(8000),
 }).passthrough();
+
+// Validate newly generated output before handing it to Prisma and the report UI.
+const interviewScore = z.number().min(0).max(100);
+
+export const interviewReportSchema = z.object({
+    score: interviewScore.transform(Math.round),
+    summary: z.string(),
+    strengths: z.array(z.string()),
+    improvements: z.array(z.string()),
+    technicalAccuracy: interviewScore,
+    communicationSkills: interviewScore,
+    problemSolving: interviewScore,
+    questionAnalysis: z.array(z.object({
+        question: z.string(),
+        answer: z.string(),
+        score: interviewScore,
+        feedback: z.string(),
+    })).default([]),
+});
+
+export const improvementPlanSchema = z.object({
+    technicalPlan: z.object({
+        gaps: z.array(z.string()),
+        resources: z.array(z.string()),
+        practiceExercises: z.array(z.string()),
+        timeline: z.string(),
+    }),
+    communicationPlan: z.object({
+        currentLevel: z.string(),
+        improvements: z.array(z.string()),
+        techniques: z.array(z.string()),
+    }),
+    emotionalReadiness: z.object({
+        stressManagement: z.array(z.string()),
+        confidenceBuilding: z.array(z.string()),
+        interviewAnxiety: z.array(z.string()),
+    }),
+    actionItems: z.array(z.object({
+        task: z.string(),
+        priority: z.enum(['high', 'medium', 'low']),
+        deadline: z.string(),
+    })),
+    overallAdvice: z.string(),
+});

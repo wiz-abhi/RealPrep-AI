@@ -1,8 +1,9 @@
 import { Request, Response } from 'express';
-import { sarvam, sarvamReport, extractJsonObject } from '../services/sarvam';
+import { llm, generateReportJson, extractJsonObject } from '../services/llm';
 import { INTERVIEWER_PERSONAS } from '../services/personas';
 import { runCode, isRunnable, formatExecutionForPrompt } from '../services/executor';
 import prisma from '../db';
+import { interviewReportSchema, improvementPlanSchema } from '../schemas';
 
 // ────────────────────────────────────────────────────────────────
 // Helpers
@@ -250,7 +251,7 @@ Return ONLY JSON in this shape:
   ]
 }
 Keep it to 4-6 phases. Total questions across phases should be 6-10. No prose, no markdown.`;
-        const text = await sarvam.generateText(prompt);
+        const text = await llm.generateText(prompt);
         const parsed = JSON.parse(extractJsonObject(text));
         const phases: InterviewPhase[] = Array.isArray(parsed?.phases)
             ? parsed.phases
@@ -347,7 +348,7 @@ const maybeUpdateRollingSummary = (
             const prompt = `Summarize the key facts from the earlier part of this interview in 4-6 concise bullet points: what the candidate has claimed, demonstrated, struggled with, and any topics already covered. This will remind the interviewer of context. Be factual and brief.
 
 ${convo.slice(0, 6000)}`;
-            const summary = await sarvam.generateText(prompt);
+            const summary = await llm.generateText(prompt);
 
             // Re-read fresh feedback to avoid clobbering concurrent updates.
             const fresh = await prisma.session.findUnique({ where: { id: sessionId } });
@@ -531,7 +532,7 @@ Resume:
 ${resumeText.slice(0, 4000)}
 
 Respond with ONLY a JSON array of strings, like: ["JavaScript", "React", "Node.js"]`;
-                const skillsText = await sarvam.generateText(skillExtractionPrompt);
+                const skillsText = await llm.generateText(skillExtractionPrompt);
                 // Skills come back as a JSON array — extract [..] similarly.
                 const arrStart = skillsText.indexOf('[');
                 const arrEnd = skillsText.lastIndexOf(']');
@@ -571,7 +572,7 @@ Focus: ${sanitizeUserPrompt(instructionPrompt) || 'General interview'}
 
         // Generate the greeting and the interview plan concurrently.
         const [initialMessageResult, plan] = await Promise.all([
-            sarvam
+            llm
                 .generateInitialGreeting(systemInstruction, candidateContext)
                 .catch((err) => {
                     console.error('Initial greeting failed:', err);
@@ -850,7 +851,7 @@ export const chat = async (req: Request, res: Response) => {
         const { remainingSeconds, totalDurationSeconds } = computeRemainingSeconds(feedback);
         const turnContext = buildTurnContext(feedback, remainingSeconds, totalDurationSeconds);
 
-        const aiResponse = await sarvam.generateInterviewResponse(
+        const aiResponse = await llm.generateInterviewResponse(
             systemInstruction + turnContext,
             conversation,
             trimmedMessage
@@ -881,7 +882,7 @@ export const chat = async (req: Request, res: Response) => {
 
 /**
  * POST /api/interview/chat-stream
- * SSE variant of `chat` — pipes Sarvam's streaming completion through as
+ * SSE variant of `chat` — pipes the configured LLM's streaming completion through as
  * server-sent events so the client can update the UI + TTS in real time.
  * Events:
  *   { type: 'meta',  remainingSeconds, totalDurationSeconds }
@@ -953,6 +954,9 @@ export const chatStream = async (req: Request, res: Response) => {
             progress: { questionsAsked: priorQuestionsAsked + 1 },
         });
 
+        // The client can disconnect while the transcript is being loaded.
+        if (res.destroyed) return;
+
         // ── Open SSE stream ──
         res.writeHead(200, {
             'Content-Type': 'text/event-stream',
@@ -964,7 +968,7 @@ export const chatStream = async (req: Request, res: Response) => {
         send({ type: 'meta', remainingSeconds, totalDurationSeconds, phaseLabel });
 
         const abortController = new AbortController();
-        req.on('close', () => abortController.abort());
+        res.once('close', () => abortController.abort());
 
         // SSE heartbeat: proxies/load-balancers kill idle connections while
         // the LLM is still thinking — a comment line every 15s keeps it alive.
@@ -974,7 +978,7 @@ export const chatStream = async (req: Request, res: Response) => {
 
         let fullResponse = '';
         try {
-            for await (const delta of sarvam.generateInterviewResponseStream(
+            for await (const delta of llm.generateInterviewResponseStream(
                 systemInstruction + turnContext,
                 conversation,
                 trimmedMessage,
@@ -1079,7 +1083,7 @@ Do NOT use markdown headers or bullet points — speak naturally.`;
         const systemInstruction: string =
             feedback?.systemInstruction || INTERVIEWER_PERSONAS.technical;
 
-        const evaluation = await sarvam.generateInterviewResponse(
+        const evaluation = await llm.generateInterviewResponse(
             systemInstruction,
             [],
             evaluationPrompt
@@ -1171,23 +1175,11 @@ Respond with ONLY the JSON — no prose, no markdown fences.`;
 
         // Report generation must NEVER block ending the session. Try the
         // report model, fall back to the chat model, fall back to a stub.
-        let evaluationText = '';
+        let evaluation;
         try {
-            evaluationText = await sarvamReport.generateText(evaluationPrompt);
+            evaluation = await generateReportJson(evaluationPrompt, interviewReportSchema);
         } catch (err) {
-            console.error('Report model failed, retrying with chat model:', err);
-            try {
-                evaluationText = await sarvam.generateText(evaluationPrompt);
-            } catch (err2) {
-                console.error('Chat model also failed for report:', err2);
-            }
-        }
-
-        let evaluation: any;
-        try {
-            evaluation = JSON.parse(extractJsonObject(evaluationText));
-            if (!evaluation.questionAnalysis) evaluation.questionAnalysis = [];
-        } catch {
+            console.error('Interview report unavailable:', err);
             evaluation = {
                 score: 70,
                 summary: 'Interview completed (automatic evaluation unavailable — please review the transcript)',
@@ -1325,22 +1317,11 @@ Create a detailed improvement plan in JSON format:
 Respond with ONLY the JSON — no prose, no markdown fences.`;
 
         // Same resilience as endSession: report model → chat model → stub.
-        let planText = '';
+        let improvementPlan;
         try {
-            planText = await sarvamReport.generateText(improvementPrompt);
+            improvementPlan = await generateReportJson(improvementPrompt, improvementPlanSchema);
         } catch (err) {
-            console.error('Report model failed for plan, retrying with chat model:', err);
-            try {
-                planText = await sarvam.generateText(improvementPrompt);
-            } catch (err2) {
-                console.error('Chat model also failed for plan:', err2);
-            }
-        }
-
-        let improvementPlan: any;
-        try {
-            improvementPlan = JSON.parse(extractJsonObject(planText));
-        } catch {
+            console.error('Improvement plan unavailable:', err);
             improvementPlan = {
                 technicalPlan: {
                     gaps: ['Unable to generate detailed analysis'],
