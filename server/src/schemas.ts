@@ -46,5 +46,4 @@ export const startSessionSchema = z.object({
 export const chatSchema = z.object({
     sessionId: z.string().uuid(),
     message: z.string().min(1).max(8000),
-    emotions: z.array(z.object({ name: z.string(), score: z.number() }).passthrough()).optional(),
 }).passthrough();

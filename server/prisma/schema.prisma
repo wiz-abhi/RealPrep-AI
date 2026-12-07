@@ -65,9 +65,8 @@ model Session {
   status      String   // 'active' | 'ending' | 'completed'
   score       Int?
   // Pre-completion: { systemInstruction, skills, startedAt, durationMinutes,
-  //   elapsedSeconds, pausedAt, pausedMs, plan, progress, emotionHistory, rollingSummary }
-  // Post-completion: the full evaluation report (+ emotionalAnalysis, emotionHistory,
-  //   optionally improvementPlan)
+  //   elapsedSeconds, pausedAt, pausedMs, plan, progress, rollingSummary }
+  // Post-completion: the full evaluation report, optionally with an improvement plan.
   feedback    Json?
   createdAt   DateTime @default(now())
 

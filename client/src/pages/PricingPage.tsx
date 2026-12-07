@@ -17,7 +17,7 @@ export const PricingPage = () => {
             credits: '50 credits',
             minutes: '50 minutes of interviews',
             description: 'Every new account starts here',
-            features: ['50 free credits on signup', 'All interview types', 'AI feedback reports', 'Emotion analysis'],
+            features: ['50 free credits on signup', 'All interview types', 'AI feedback reports'],
             cta: 'Create Account',
             popular: false,
         },

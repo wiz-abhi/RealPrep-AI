@@ -4,24 +4,8 @@ import { PageLoader } from '../components/ui/Loader';
 import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar';
 import { GlassCard } from '../components/ui/GlassCard';
-import { Sparkles, Brain, Heart, Target, ChevronDown, ChevronUp, Activity } from 'lucide-react';
+import { Sparkles, Brain, Heart, Target, ChevronDown, ChevronUp } from 'lucide-react';
 import { SimpleMarkdown } from '../components/ui/SimpleMarkdown';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
-
-// Transform raw emotionHistory entries into chart points: composure (Joy) vs
-// stress (Fear + Anxiety) sampled at each snapshot during the interview.
-const buildEmotionTimeline = (emotionHistory: any[]): any[] => {
-    if (!Array.isArray(emotionHistory) || emotionHistory.length === 0) return [];
-    return emotionHistory.map((entry: any, i: number) => {
-        const get = (name: string) =>
-            entry.emotions?.find((e: any) => e.name === name)?.score || 0;
-        return {
-            index: i + 1,
-            confidence: Math.round(get('Joy') * 100),
-            stress: Math.round((get('Fear') + get('Anxiety')) * 50),
-        };
-    });
-};
 
 export const ReportPage = () => {
     const { sessionId } = useParams();
@@ -115,8 +99,6 @@ export const ReportPage = () => {
         );
     }
 
-    const emotionalAnalysis = report.feedback?.emotionalAnalysis;
-    const emotionTimeline = buildEmotionTimeline(report.feedback?.emotionHistory || []);
 
     return (
         <div className="flex min-h-screen bg-black text-white">
@@ -249,86 +231,6 @@ export const ReportPage = () => {
                             </div>
                         );
                     })()}
-
-                    {/* Emotional Analysis */}
-                    {emotionalAnalysis && (emotionalAnalysis.dominantEmotions?.length > 0 || emotionalAnalysis.stressPoints > 0) && (
-                        <GlassCard className="p-5">
-                            <div className="flex items-center gap-2 mb-4">
-                                <Heart size={16} className="text-pink-400" />
-                                <h3 className="text-sm font-medium text-white/60 uppercase tracking-wider">Emotional Analysis</h3>
-                            </div>
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                <div className="text-center p-3 bg-white/5 rounded-lg">
-                                    <div className="text-2xl font-light text-green-400">{emotionalAnalysis.averageConfidence || 0}%</div>
-                                    <div className="text-[10px] text-white/40 uppercase mt-1">Confidence</div>
-                                </div>
-                                <div className="text-center p-3 bg-white/5 rounded-lg">
-                                    <div className="text-2xl font-light text-yellow-400">{emotionalAnalysis.averageNervousness || 0}%</div>
-                                    <div className="text-[10px] text-white/40 uppercase mt-1">Nervousness</div>
-                                </div>
-                                <div className="text-center p-3 bg-white/5 rounded-lg">
-                                    <div className="text-2xl font-light text-red-400">{emotionalAnalysis.stressPoints || 0}</div>
-                                    <div className="text-[10px] text-white/40 uppercase mt-1">Stress Points</div>
-                                </div>
-                                <div className="text-center p-3 bg-white/5 rounded-lg">
-                                    <div className={`text-2xl font-light ${emotionalAnalysis.emotionTrend === 'improving' ? 'text-green-400' :
-                                        emotionalAnalysis.emotionTrend === 'declining' ? 'text-red-400' : 'text-white/60'
-                                        }`}>
-                                        {emotionalAnalysis.emotionTrend === 'improving' ? '↑' :
-                                            emotionalAnalysis.emotionTrend === 'declining' ? '↓' : '→'}
-                                    </div>
-                                    <div className="text-[10px] text-white/40 uppercase mt-1">Trend</div>
-                                </div>
-                            </div>
-                            {emotionalAnalysis.dominantEmotions?.length > 0 && (
-                                <div className="mt-4 flex flex-wrap gap-2">
-                                    {emotionalAnalysis.dominantEmotions.map((emotion: string, i: number) => (
-                                        <span key={i} className="px-2 py-1 bg-white/5 rounded text-xs text-white/60">
-                                            {emotion}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                        </GlassCard>
-                    )}
-
-                    {/* Emotion Timeline (Phase 4.3) */}
-                    {emotionTimeline.length >= 3 && (
-                        <GlassCard className="p-5">
-                            <div className="flex items-center gap-2 mb-4">
-                                <Activity size={16} className="text-cyan-400" />
-                                <h3 className="text-sm font-medium text-white/60 uppercase tracking-wider">Composure Over Time</h3>
-                            </div>
-                            <div className="h-52">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <LineChart data={emotionTimeline} margin={{ top: 5, right: 10, bottom: 5, left: -20 }}>
-                                        <XAxis
-                                            dataKey="index"
-                                            stroke="rgba(255,255,255,0.2)"
-                                            tick={{ fontSize: 10, fill: 'rgba(255,255,255,0.4)' }}
-                                            label={{ value: 'During interview →', position: 'insideBottom', offset: -2, fontSize: 9, fill: 'rgba(255,255,255,0.3)' }}
-                                        />
-                                        <YAxis
-                                            domain={[0, 100]}
-                                            stroke="rgba(255,255,255,0.2)"
-                                            tick={{ fontSize: 10, fill: 'rgba(255,255,255,0.4)' }}
-                                        />
-                                        <Tooltip
-                                            contentStyle={{ background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 11 }}
-                                            labelFormatter={(v) => `Snapshot ${v}`}
-                                        />
-                                        <ReferenceLine y={50} stroke="rgba(255,255,255,0.08)" strokeDasharray="4 4" />
-                                        <Line type="monotone" dataKey="confidence" name="Confidence" stroke="#34d399" strokeWidth={2} dot={false} />
-                                        <Line type="monotone" dataKey="stress" name="Stress" stroke="#f87171" strokeWidth={2} dot={false} />
-                                    </LineChart>
-                                </ResponsiveContainer>
-                            </div>
-                            <div className="flex gap-4 justify-center mt-2 text-[10px] text-white/40">
-                                <span className="flex items-center gap-1.5"><span className="w-2 h-0.5 bg-emerald-400 inline-block" /> Confidence</span>
-                                <span className="flex items-center gap-1.5"><span className="w-2 h-0.5 bg-red-400 inline-block" /> Stress</span>
-                            </div>
-                        </GlassCard>
-                    )}
 
                     {/* Feedback */}
                     {report.feedback && typeof report.feedback === 'object' && (

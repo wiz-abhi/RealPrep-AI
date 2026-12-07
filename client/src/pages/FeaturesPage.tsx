@@ -16,16 +16,6 @@ export const FeaturesPage = () => {
             ]
         },
         {
-            icon: '😊',
-            title: 'Facial Expression Analysis',
-            description: 'Real-time emotion tracking to improve your non-verbal communication.',
-            details: [
-                'Live emotion detection',
-                'Stress level monitoring',
-                'Confidence metrics'
-            ]
-        },
-        {
             icon: '🎯',
             title: 'Personalized Feedback',
             description: 'Detailed insights with actionable recommendations for improvement.',
@@ -42,7 +32,7 @@ export const FeaturesPage = () => {
             details: [
                 'Performance scoring',
                 'Full transcripts',
-                'Emotion timeline'
+                'Per-question feedback'
             ]
         },
         {
@@ -78,8 +68,7 @@ export const FeaturesPage = () => {
                     AI-Powered Mock Interviews
                 </h1>
                 <p className="text-lg text-white/50 max-w-2xl mx-auto mb-8">
-                    Practice with cutting-edge AI technology. Get real-time feedback,
-                    emotion analysis, and personalized coaching.
+                    Practice with cutting-edge AI technology. Get real-time feedback and personalized coaching.
                 </p>
                 <div className="flex gap-4 justify-center">
                     <button

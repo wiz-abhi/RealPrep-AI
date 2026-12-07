@@ -1,6 +1,6 @@
 # RealPrep AI 🚀 — v2.0
 
-An advanced, AI-powered mock-interview platform with **real-time streaming voice**, **hands-free conversation**, and **live emotion detection**. Candidates practice realistic interviews with an AI interviewer that streams its responses as natural speech, runs their code for real, and adapts to how they're doing.
+An advanced, AI-powered mock-interview platform with **real-time streaming voice** and **hands-free conversation**. Candidates practice realistic interviews with an AI interviewer that streams its responses as natural speech, runs their code for real, and adapts to how they're doing.
 
 > **v2.0** is a major rebuild: the LLM and speech stack moved from Google Gemini to **Sarvam AI**, the conversation loop became fully streaming (SSE + sentence-pipelined TTS + in-browser VAD + barge-in), and the platform was hardened for production (auth on every route, server-authoritative timing, tests, CI, password reset).
 
@@ -21,11 +21,6 @@ An advanced, AI-powered mock-interview platform with **real-time streaming voice
 - **Real code execution** — Submitted code actually runs in a sandbox (Piston); the interviewer evaluates the *real* stdout/stderr, not a guess.
 - **Running memory** — Long interviews are periodically summarized so the AI never forgets the early context.
 - **Resume-personalized questions** — The full resume is inlined into the interviewer's context for specific, tailored questions.
-
-### 😐 Emotional Intelligence (USP)
-- **Real-time emotion detection** — Facial-expression analysis via Hume AI (client-side) throughout the interview.
-- **Confidence & stress tracking** — Confidence %, nervousness %, stress-point count, and an improving/declining trend.
-- **Emotion timeline** — Charted across the session in the report.
 
 ### 📊 Reports & Improvement
 - **Comprehensive reports** — Overall score, skill radar (technical / communication / problem-solving), per-question analysis, and full transcript.
@@ -49,7 +44,6 @@ An advanced, AI-powered mock-interview platform with **real-time streaming voice
 | **LLM** | **Sarvam AI** (`sarvam-30b` for turns, `sarvam-105b` for reports) |
 | **Speech** | **Sarvam** Saaras (STT) + Bulbul (TTS), server-proxied · Azure optional |
 | **Voice UX** | Silero VAD (`@ricky0123/vad-web`), SSE streaming, sentence-pipelined TTS |
-| **Emotion** | Hume AI (client WebSocket) |
 | **Code exec** | Piston API |
 | **Payments** | Razorpay |
 | **Auth / Validation** | JWT, bcrypt, Zod |
@@ -62,7 +56,7 @@ An advanced, AI-powered mock-interview platform with **real-time streaming voice
 - **Node.js** v20 or higher
 - **PostgreSQL** database (local or cloud: Neon, Supabase, etc.)
 - A **Sarvam AI** API key ([dashboard.sarvam.ai](https://dashboard.sarvam.ai))
-- (Optional) Hume AI key for emotion detection, Razorpay keys for payments, SMTP for password-reset emails
+- (Optional) Razorpay keys for payments, SMTP for password-reset emails
 
 ---
 
@@ -124,14 +118,11 @@ cd server && npm test        # Vitest: timer/pause math, phase machine, payments
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | ❌ | Password-reset email; if unset, reset links are logged to the server console |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | ❌ | Payments |
 
-> **Note:** Hume keys are **not** needed server-side — emotion detection runs entirely in the client.
-
 ### Client (`client/.env`)
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `VITE_DEFAULT_SPEECH_PROVIDER` | ❌ | `sarvam` (default, server-proxied) or `azure` |
-| `VITE_HUME_API_KEY` | ❌ | Hume AI key for real-time emotion detection |
 | `VITE_AZURE_SPEECH_KEY` / `VITE_AZURE_SPEECH_REGION` | ❌ | Only if using the Azure provider |
 | `VITE_API_URL` | ❌ | Backend URL (production only) |
 
@@ -149,7 +140,7 @@ RealPrep-AI/
 │       ├── components/           # UI (GlassCard, CodeEditor, AIInterviewerAvatar)
 │       ├── context/              # AuthContext
 │       ├── hooks/                # useSpeech, useSarvamSpeech (pipelined TTS),
-│       │                         #   useVAD, useAzureSpeech, useHumeVision
+│       │                         #   useVAD, useAzureSpeech
 │       └── pages/                # Interview, Report, PreJoin, Settings, Pricing, Reset/Forgot…
 ├── server/                       # Node/Express backend
 │   ├── prisma/schema.prisma      # User, Resume, Session, Transcript, PasswordResetToken
@@ -220,6 +211,5 @@ MIT.
 ## 🙏 Acknowledgments
 
 - [Sarvam AI](https://www.sarvam.ai/) — LLM + Indian-language speech
-- [Hume AI](https://hume.ai/) — emotion detection
 - [Piston](https://github.com/engineering-online/piston) — code execution
 - [Silero VAD](https://github.com/ricky0123/vad) · [Prisma](https://prisma.io/) · [Razorpay](https://razorpay.com/)

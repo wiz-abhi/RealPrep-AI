@@ -48,7 +48,7 @@ export const LandingPage = () => {
                     </div>
                     <h3 className="text-lg font-medium text-white/90">Voice Analysis</h3>
                     <p className="text-sm text-white/40 leading-relaxed">
-                        Real-time speech-to-text and emotional tone detection for comprehensive feedback.
+                        Real-time speech-to-text and personalized feedback on your answers.
                     </p>
                 </GlassCard>
 

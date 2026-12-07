@@ -37,7 +37,6 @@ cp .env.example .env
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `VITE_DEFAULT_SPEECH_PROVIDER` | ❌ | `sarvam` (default, server-proxied) or `azure` |
-| `VITE_HUME_API_KEY` | ❌ | Hume AI key for real-time emotion detection |
 | `VITE_AZURE_SPEECH_KEY` / `VITE_AZURE_SPEECH_REGION` | ❌ | Only if using the Azure provider |
 | `VITE_API_URL` | ❌ | Backend API URL (production only) |
 
@@ -55,7 +54,7 @@ client/
 ├── src/
 │   ├── components/    # UI components
 │   ├── context/       # AuthContext
-│   ├── hooks/         # useSpeech, useSarvamSpeech, useVAD, useHumeVision, …
+│   ├── hooks/         # useSpeech, useSarvamSpeech, useVAD, …
 │   └── pages/         # Interview, Report, Settings, … pages
 ├── .env.example       # Example environment file
 └── package.json

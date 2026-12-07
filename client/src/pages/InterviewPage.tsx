@@ -5,7 +5,6 @@ import { useAuth } from '../context/AuthContext';
 import Webcam from 'react-webcam';
 import { CodeEditor } from '../components/ui/CodeEditor';
 import { useSpeech } from '../hooks/useSpeech';
-import { useHumeVision } from '../hooks/useHumeVision';
 import { useVAD } from '../hooks/useVAD';
 import { Mic, MicOff, Square, Code, MessageSquare, X, Send, Clock, Radio } from 'lucide-react';
 import { AIInterviewerAvatar } from '../components/ui/AIInterviewerAvatar';
@@ -86,13 +85,6 @@ export const InterviewPage = () => {
         return () => { disconnectStreaming?.(); };
     }, [disconnectStreaming]);
 
-    const {
-        connect: connectVision,
-        disconnect: disconnectVision,
-        sendFrame,
-        emotions,
-    } = useHumeVision();
-
     // Voice Activity Detection — powers hands-free mode + barge-in.
     const {
         start: startVAD,
@@ -102,7 +94,6 @@ export const InterviewPage = () => {
         isLoading: vadLoading,
     } = useVAD();
 
-    const webcamRef = useRef<Webcam>(null);
     const [messages, setMessages] = useState<any[]>([]);
 
     // Scroll to bottom when messages change
@@ -291,25 +282,6 @@ export const InterviewPage = () => {
             console.error('Auto-end error:', error);
         }
     };
-
-    useEffect(() => {
-        connectVision();
-        return () => disconnectVision();
-    }, [connectVision, disconnectVision]);
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            if (webcamRef.current) {
-                const imageSrc = webcamRef.current.getScreenshot();
-                if (imageSrc) {
-                    const base64 = imageSrc.split(',')[1];
-                    sendFrame(base64);
-                }
-            }
-        }, 2000);
-        return () => clearInterval(interval);
-    }, [sendFrame]);
-
 
     const voiceModeRef = useRef(voiceMode);
     useEffect(() => { voiceModeRef.current = voiceMode; }, [voiceMode]);
@@ -617,7 +589,7 @@ export const InterviewPage = () => {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                 },
-                body: JSON.stringify({ sessionId, message: text, emotions: emotions.slice(0, 5) }),
+                body: JSON.stringify({ sessionId, message: text }),
             });
 
             if (!res.ok || !res.body) {
@@ -688,7 +660,7 @@ export const InterviewPage = () => {
         } finally {
             setIsLoading(false);
         }
-    }, [sessionId, emotions, voiceMode, playResponse, enqueueSpeech, flushSpeech, stopSpeaking, isLoading, speechProvider, interviewType]);
+    }, [sessionId, voiceMode, playResponse, enqueueSpeech, flushSpeech, stopSpeaking, isLoading, speechProvider, interviewType]);
 
     // Track the last sent transcript to prevent duplicate sends
     const lastSentTranscript = useRef<string>('');
@@ -1106,22 +1078,8 @@ export const InterviewPage = () => {
 
                             {/* User Cam */}
                             <div className="flex-1 relative bg-black border border-white/10 rounded-lg overflow-hidden min-h-44 md:min-h-0 order-2 md:order-none">
-                                <Webcam ref={webcamRef} audio={false} className="w-full h-full object-cover" />
+                                <Webcam audio={false} className="w-full h-full object-cover" />
                                 <div className="absolute bottom-3 left-3 bg-black/70 px-2 py-1 rounded text-xs text-white/60">{(user as any)?.name || 'You'}</div>
-                                <div className="absolute top-3 right-3 hidden md:flex flex-col gap-1.5 items-end">
-                                    {emotions.slice(0, 5).map((e: any, i: number) => (
-                                        <div key={i} className="bg-black/70 px-2.5 py-1 rounded text-[10px] flex items-center gap-2 border border-white/10 backdrop-blur-sm">
-                                            <span className="text-white/70 min-w-[72px] text-right">{e.name}</span>
-                                            <div className="w-12 h-1.5 bg-white/10 rounded-full overflow-hidden">
-                                                <div
-                                                    className="h-full rounded-full transition-all duration-500"
-                                                    style={{ width: `${Math.max(e.score * 100, 2)}%`, backgroundColor: e.color || '#9ca3af' }}
-                                                />
-                                            </div>
-                                            <span className="text-white/40 w-7 text-right font-mono">{Math.round(e.score * 100)}%</span>
-                                        </div>
-                                    ))}
-                                </div>
                             </div>
 
                             {/* Center Icons — column on desktop, horizontal bar on mobile */}

@@ -20,7 +20,7 @@ sweep and need a focused change + test.
    unlogged).
 
 2. **Feedback JSON read-modify-write clobbering** (`interview.controller.ts`).
-   Many writers (chat emotion+progress, `updateElapsedTime` every 30s, pause/resume, rolling
+   Many writers (chat progress, `updateElapsedTime` every 30s, pause/resume, rolling
    summary, improvement plan) each do read→spread→write on the `Session.feedback` JSON column.
    A pause landing during an in-flight chat update can silently un-freeze the "server-authoritative"
    clock. **Fix (also solves the class):** promote hot fields to real `Session` columns —
@@ -114,7 +114,7 @@ sweep and need a focused change + test.
     (Escape is globally bound to skip-voice); the chat region has no `aria-live`, so screen readers
     never hear AI replies.
 
-21. **Interview replay.** Audio recording + emotion-timeline scrubber on the report.
+21. **Interview replay.** Audio recording and playback controls on the report.
 
 22. **Multilingual / Hinglish interviews.** Sarvam is natively strong at code-mixed Indic languages
     — a real differentiator, nearly free now that the whole stack is on Sarvam.

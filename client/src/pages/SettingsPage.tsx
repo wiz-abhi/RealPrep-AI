@@ -4,11 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar';
 import { GlassCard } from '../components/ui/GlassCard';
 import { useAuth } from '../context/AuthContext';
-import { Key, Shield, Eye, EyeOff, Volume2 } from 'lucide-react';
+import { Eye, EyeOff, Volume2 } from 'lucide-react';
 
 // API Key localStorage keys
 const API_KEY_STORAGE = {
-    hume: 'user_hume_api_key',
     azure_key: 'user_azure_speech_key',
     azure_region: 'user_azure_speech_region',
     speech_provider: 'speech_provider'
@@ -25,42 +24,22 @@ export const SettingsPage = () => {
     const [interviewReminders, setInterviewReminders] = useState(true);
     const [message, setMessage] = useState('');
 
-    // API Keys state
-    const [humeKey, setHumeKey] = useState('');
+    // Speech settings
+    const [showAzureKey, setShowAzureKey] = useState(false);
     const [azureKey, setAzureKey] = useState('');
     const [azureRegion, setAzureRegion] = useState('');
     const [speechProvider, setSpeechProvider] = useState<'azure' | 'sarvam'>('sarvam');
-    const [showKeys, setShowKeys] = useState({ hume: false, azure: false });
 
     // Get default speech provider from env
     const defaultProvider = import.meta.env.VITE_DEFAULT_SPEECH_PROVIDER || 'sarvam';
 
     // Load saved keys on mount
     useEffect(() => {
-        setHumeKey(localStorage.getItem(API_KEY_STORAGE.hume) || '');
         setAzureKey(localStorage.getItem(API_KEY_STORAGE.azure_key) || '');
         setAzureRegion(localStorage.getItem(API_KEY_STORAGE.azure_region) || '');
         const savedProvider = localStorage.getItem(API_KEY_STORAGE.speech_provider);
         setSpeechProvider((savedProvider as 'azure' | 'sarvam') || defaultProvider);
     }, []);
-
-    const handleSaveApiKey = (service: 'hume', key: string) => {
-        if (key.trim()) {
-            localStorage.setItem(API_KEY_STORAGE[service], key.trim());
-            setMessage(`${service.charAt(0).toUpperCase() + service.slice(1)} API key saved locally`);
-        } else {
-            localStorage.removeItem(API_KEY_STORAGE[service]);
-            setMessage(`${service.charAt(0).toUpperCase() + service.slice(1)} API key removed`);
-        }
-    };
-
-    const handleClearApiKey = (service: 'hume' | 'azure_key' | 'azure_region') => {
-        localStorage.removeItem(API_KEY_STORAGE[service]);
-        if (service === 'hume') setHumeKey('');
-        if (service === 'azure_key') setAzureKey('');
-        if (service === 'azure_region') setAzureRegion('');
-        setMessage(`API key cleared`);
-    };
 
     const handleSpeechProviderChange = (provider: 'azure' | 'sarvam') => {
         setSpeechProvider(provider);
@@ -165,71 +144,6 @@ export const SettingsPage = () => {
                         </div>
                     )}
 
-                    {/* API Keys Section */}
-                    <GlassCard className="p-6">
-                        <div className="flex items-center gap-2 mb-4">
-                            <Key size={16} className="text-purple-400" />
-                            <h2 className="text-sm font-medium text-white/60 uppercase tracking-wider">API Keys (Optional)</h2>
-                        </div>
-
-                        {/* Security Notice */}
-                        <div className="flex items-start gap-2 p-3 mb-4 rounded bg-green-500/10 border border-green-500/20">
-                            <Shield size={14} className="text-green-400 mt-0.5 shrink-0" />
-                            <div>
-                                <p className="text-xs text-green-400 font-medium">Your keys are secure</p>
-                                <p className="text-xs text-white/40 mt-1">
-                                    API keys are stored <strong>only in your browser's local storage</strong>.
-                                    They are never sent to or stored on our servers.
-                                </p>
-                            </div>
-                        </div>
-
-                        <p className="text-xs text-white/40 mb-4">
-                            Optionally use your own API keys to save platform costs. If not set, we'll use our shared keys.
-                        </p>
-
-                        <div className="space-y-4">
-                            {/* Hume API Key */}
-                            <div>
-                                <label className="block text-xs text-white/30 mb-2">Hume AI API Key</label>
-                                <div className="flex gap-2">
-                                    <div className="relative flex-1">
-                                        <input
-                                            type={showKeys.hume ? 'text' : 'password'}
-                                            value={humeKey}
-                                            onChange={(e) => setHumeKey(e.target.value)}
-                                            placeholder="..."
-                                            className="w-full px-4 py-3 pr-10 rounded bg-white/5 border border-white/10 focus:border-white/30 outline-none text-sm"
-                                        />
-                                        <button
-                                            onClick={() => setShowKeys(s => ({ ...s, hume: !s.hume }))}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
-                                        >
-                                            {showKeys.hume ? <EyeOff size={16} /> : <Eye size={16} />}
-                                        </button>
-                                    </div>
-                                    <button
-                                        onClick={() => handleSaveApiKey('hume', humeKey)}
-                                        className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded text-xs transition-colors"
-                                    >
-                                        Save
-                                    </button>
-                                    {localStorage.getItem(API_KEY_STORAGE.hume) && (
-                                        <button
-                                            onClick={() => handleClearApiKey('hume')}
-                                            className="px-3 py-2 text-white/30 hover:text-white/60 text-xs"
-                                        >
-                                            Clear
-                                        </button>
-                                    )}
-                                </div>
-                                {localStorage.getItem(API_KEY_STORAGE.hume) && (
-                                    <p className="text-[10px] text-green-400 mt-1">✓ Custom key saved</p>
-                                )}
-                            </div>
-                        </div>
-                    </GlassCard>
-
                     {/* Speech Provider Section */}
                     <GlassCard className="p-6">
                         <div className="flex items-center gap-2 mb-4">
@@ -269,17 +183,17 @@ export const SettingsPage = () => {
                                     <div className="flex gap-2">
                                         <div className="relative flex-1">
                                             <input
-                                                type={showKeys.azure ? 'text' : 'password'}
+                                                type={showAzureKey ? 'text' : 'password'}
                                                 value={azureKey}
                                                 onChange={(e) => setAzureKey(e.target.value)}
                                                 placeholder="Your Azure Speech subscription key"
                                                 className="w-full px-4 py-3 pr-10 rounded bg-white/5 border border-white/10 focus:border-white/30 outline-none text-sm"
                                             />
                                             <button
-                                                onClick={() => setShowKeys(s => ({ ...s, azure: !s.azure }))}
+                                                onClick={() => setShowAzureKey(visible => !visible)}
                                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
                                             >
-                                                {showKeys.azure ? <EyeOff size={16} /> : <Eye size={16} />}
+                                                {showAzureKey ? <EyeOff size={16} /> : <Eye size={16} />}
                                             </button>
                                         </div>
                                     </div>

@@ -31,7 +31,6 @@ const cleanInterviewerPrefix = (text: string): string => {
     if (!text) return '';
     let cleaned = text.trim();
     cleaned = cleaned.replace(/^\[TIME REMAINING:[^\]]+\]\s*/i, '');
-    cleaned = cleaned.replace(/^\[Candidate's current emotional state:[^\]]+\]\s*/i, '');
     const prefixRegex =
         /^\[?(Friday|Michael Torres|Alex Rivera|Michael|Alex|Interviewer)\]?\s*:\s*|^\[(Friday|Michael Torres|Alex Rivera|Michael|Alex|Interviewer)\]\s*/i;
     cleaned = cleaned.replace(prefixRegex, '');
@@ -363,22 +362,13 @@ ${convo.slice(0, 6000)}`;
     })();
 };
 
-// Shared: build the extra system context (emotion + time + phase + summary).
+// Shared: build the extra system context (time + phase + summary).
 const buildTurnContext = (
     feedback: any,
-    emotions: any[] | undefined,
     remainingSeconds: number,
     totalDurationSeconds: number
 ): string => {
     let ctx = '';
-
-    if (Array.isArray(emotions) && emotions.length > 0) {
-        const topEmotions = emotions
-            .slice(0, 3)
-            .map((e: any) => `${e.name}: ${Math.round(e.score * 100)}%`)
-            .join(', ');
-        ctx += `\n\nSYSTEM INSTRUCTION: Candidate's current emotional state is ${topEmotions}. Adapt your tone accordingly. Do NOT mention this emotional state or score in your response.`;
-    }
 
     const rollingSummary = feedback?.rollingSummary;
     if (rollingSummary && typeof rollingSummary === 'string') {
@@ -481,7 +471,6 @@ export const startSession = async (req: Request, res: Response) => {
                             skills: [],
                             startedAt: new Date().toISOString(),
                             durationMinutes: parsedDuration,
-                            emotionHistory: [],
                         },
                     },
                 });
@@ -607,7 +596,6 @@ Focus: ${sanitizeUserPrompt(instructionPrompt) || 'General interview'}
                         skills,
                         startedAt: (session.feedback as any).startedAt,
                         durationMinutes: parsedDuration,
-                        emotionHistory: [],
                         plan,
                         progress: { questionsAsked: 0 },
                     },
@@ -802,7 +790,7 @@ export const resumeSession = async (req: Request, res: Response) => {
 
 export const chat = async (req: Request, res: Response) => {
     try {
-        const { sessionId, message, emotions } = req.body || {};
+        const { sessionId, message } = req.body || {};
 
         if (!message || typeof message !== 'string') {
             return res.status(400).json({ error: 'Missing message' });
@@ -816,27 +804,14 @@ export const chat = async (req: Request, res: Response) => {
         const feedback = session.feedback as any;
         const priorQuestionsAsked = Number(feedback?.progress?.questionsAsked) || 0;
 
-        // Single non-blocking feedback update: emotion history + progress increment.
+        // Single non-blocking feedback update: progress increment.
         {
-            const emotionHistory = (feedback?.emotionHistory || []).slice();
-            if (Array.isArray(emotions) && emotions.length > 0) {
-                emotionHistory.push({
-                    timestamp: new Date().toISOString(),
-                    emotions: emotions.slice(0, 5),
-                });
-                // Cap: unbounded growth rewrites an ever-larger JSON blob on
-                // every turn and bloats the final report payload.
-                if (emotionHistory.length > 200) {
-                    emotionHistory.splice(0, emotionHistory.length - 200);
-                }
-            }
             prisma.session
                 .update({
                     where: { id: sessionId },
                     data: {
                         feedback: {
                             ...feedback,
-                            emotionHistory,
                             progress: { questionsAsked: priorQuestionsAsked + 1 },
                         },
                     },
@@ -873,7 +848,7 @@ export const chat = async (req: Request, res: Response) => {
 
         // Server-authoritative time (client-supplied remainingSeconds ignored).
         const { remainingSeconds, totalDurationSeconds } = computeRemainingSeconds(feedback);
-        const turnContext = buildTurnContext(feedback, emotions, remainingSeconds, totalDurationSeconds);
+        const turnContext = buildTurnContext(feedback, remainingSeconds, totalDurationSeconds);
 
         const aiResponse = await sarvam.generateInterviewResponse(
             systemInstruction + turnContext,
@@ -916,7 +891,7 @@ export const chat = async (req: Request, res: Response) => {
  */
 export const chatStream = async (req: Request, res: Response) => {
     try {
-        const { sessionId, message, emotions } = req.body || {};
+        const { sessionId, message } = req.body || {};
 
         if (!message || typeof message !== 'string') {
             return res.status(400).json({ error: 'Missing message' });
@@ -929,27 +904,14 @@ export const chatStream = async (req: Request, res: Response) => {
         const feedback = session.feedback as any;
         const priorQuestionsAsked = Number(feedback?.progress?.questionsAsked) || 0;
 
-        // Single non-blocking feedback update: emotion history + progress increment.
+        // Single non-blocking feedback update: progress increment.
         {
-            const emotionHistory = (feedback?.emotionHistory || []).slice();
-            if (Array.isArray(emotions) && emotions.length > 0) {
-                emotionHistory.push({
-                    timestamp: new Date().toISOString(),
-                    emotions: emotions.slice(0, 5),
-                });
-                // Cap: unbounded growth rewrites an ever-larger JSON blob on
-                // every turn and bloats the final report payload.
-                if (emotionHistory.length > 200) {
-                    emotionHistory.splice(0, emotionHistory.length - 200);
-                }
-            }
             prisma.session
                 .update({
                     where: { id: sessionId },
                     data: {
                         feedback: {
                             ...feedback,
-                            emotionHistory,
                             progress: { questionsAsked: priorQuestionsAsked + 1 },
                         },
                     },
@@ -985,7 +947,7 @@ export const chatStream = async (req: Request, res: Response) => {
             feedback?.systemInstruction || INTERVIEWER_PERSONAS.technical;
 
         const { remainingSeconds, totalDurationSeconds } = computeRemainingSeconds(feedback);
-        const turnContext = buildTurnContext(feedback, emotions, remainingSeconds, totalDurationSeconds);
+        const turnContext = buildTurnContext(feedback, remainingSeconds, totalDurationSeconds);
         const phaseLabel = phaseLabelFrom({
             ...feedback,
             progress: { questionsAsked: priorQuestionsAsked + 1 },
@@ -1174,73 +1136,6 @@ export const endSession = async (req: Request, res: Response) => {
             orderBy: { timestamp: 'asc' },
         });
 
-        const sessionFeedback = (session?.feedback as any) || {};
-        const emotionHistory = sessionFeedback.emotionHistory || [];
-
-        // Emotion aggregation (unchanged from before).
-        let emotionalAnalysis = {
-            averageConfidence: 0,
-            averageNervousness: 0,
-            stressPoints: 0,
-            emotionTrend: 'stable' as string,
-            dominantEmotions: [] as string[],
-        };
-
-        if (emotionHistory.length > 0) {
-            const allEmotions: Record<string, number[]> = {};
-            emotionHistory.forEach((entry: any) => {
-                entry.emotions?.forEach((e: any) => {
-                    if (!allEmotions[e.name]) allEmotions[e.name] = [];
-                    allEmotions[e.name].push(e.score);
-                });
-            });
-
-            const avgScores: Record<string, number> = {};
-            Object.entries(allEmotions).forEach(([name, scores]) => {
-                avgScores[name] = scores.reduce((a, b) => a + b, 0) / scores.length;
-            });
-
-            emotionalAnalysis.averageConfidence = Math.round((avgScores['Joy'] || 0) * 100);
-            emotionalAnalysis.averageNervousness = Math.round(
-                ((avgScores['Fear'] || 0) + (avgScores['Anxiety'] || 0)) * 50
-            );
-            emotionalAnalysis.stressPoints = emotionHistory.filter((e: any) =>
-                e.emotions?.some(
-                    (em: any) =>
-                        (em.name === 'Fear' || em.name === 'Anxiety') && em.score > 0.3
-                )
-            ).length;
-
-            const sortedEmotions = Object.entries(avgScores)
-                .sort(([, a], [, b]) => b - a)
-                .slice(0, 3)
-                .map(([name, score]) => `${name} (${Math.round(score * 100)}%)`);
-            emotionalAnalysis.dominantEmotions = sortedEmotions;
-
-            if (emotionHistory.length >= 3) {
-                const firstHalf = emotionHistory.slice(0, Math.floor(emotionHistory.length / 2));
-                const secondHalf = emotionHistory.slice(Math.floor(emotionHistory.length / 2));
-                const getAvgStress = (entries: any[]) => {
-                    let total = 0,
-                        count = 0;
-                    entries.forEach((e) =>
-                        e.emotions?.forEach((em: any) => {
-                            if (em.name === 'Fear' || em.name === 'Anxiety') {
-                                total += em.score;
-                                count++;
-                            }
-                        })
-                    );
-                    return count > 0 ? total / count : 0;
-                };
-                const firstStress = getAvgStress(firstHalf);
-                const secondStress = getAvgStress(secondHalf);
-                if (secondStress < firstStress - 0.1) emotionalAnalysis.emotionTrend = 'improving';
-                else if (secondStress > firstStress + 0.1)
-                    emotionalAnalysis.emotionTrend = 'declining';
-            }
-        }
-
         const conversationText = transcripts
             .map(
                 (t: any) =>
@@ -1248,15 +1143,10 @@ export const endSession = async (req: Request, res: Response) => {
             )
             .join('\n\n');
 
-        const emotionSummary =
-            emotionHistory.length > 0
-                ? `\n\nEMOTIONAL DATA:\n- Dominant emotions: ${emotionalAnalysis.dominantEmotions.join(', ')}\n- Stress points detected: ${emotionalAnalysis.stressPoints}\n- Overall trend: ${emotionalAnalysis.emotionTrend}`
-                : '';
-
         const evaluationPrompt = `Evaluate this interview transcript and provide a score from 0-100 and detailed feedback.
 
 TRANSCRIPT:
-${conversationText}${emotionSummary}
+${conversationText}
 
 Provide your response as JSON:
 {
@@ -1309,10 +1199,6 @@ Respond with ONLY the JSON — no prose, no markdown fences.`;
                 questionAnalysis: [],
             };
         }
-
-        evaluation.emotionalAnalysis = emotionalAnalysis;
-        // Preserve the raw emotion timeline so the report can chart it.
-        evaluation.emotionHistory = emotionHistory;
 
         await prisma.session.update({
             where: { id: sessionId },
@@ -1385,8 +1271,6 @@ export const generateImprovementPlan = async (req: Request, res: Response) => {
         });
 
         const feedback = session.feedback as any;
-        const emotionalAnalysis = feedback?.emotionalAnalysis || {};
-        const emotionHistory = feedback?.emotionHistory || [];
 
         const conversationText = transcripts
             .map(
@@ -1394,18 +1278,6 @@ export const generateImprovementPlan = async (req: Request, res: Response) => {
                     `${t.sender === 'user' ? 'Candidate' : 'Interviewer'}: ${t.text}`
             )
             .join('\n\n');
-
-        const emotionalContext =
-            emotionHistory.length > 0
-                ? `
-EMOTIONAL ANALYSIS:
-- Dominant Emotions: ${emotionalAnalysis.dominantEmotions?.join(', ') || 'Not available'}
-- Average Confidence: ${emotionalAnalysis.averageConfidence || 0}%
-- Nervousness Level: ${emotionalAnalysis.averageNervousness || 0}%
-- Stress Points Detected: ${emotionalAnalysis.stressPoints || 0}
-- Emotional Trend: ${emotionalAnalysis.emotionTrend || 'stable'}
-`
-                : '';
 
         const performanceContext = `
 PERFORMANCE SCORES:
@@ -1424,7 +1296,6 @@ INTERVIEW TRANSCRIPT:
 ${conversationText}
 
 ${performanceContext}
-${emotionalContext}
 
 Create a detailed improvement plan in JSON format:
 {
@@ -1514,7 +1385,7 @@ export const getUserSessions = async (req: Request, res: Response) => {
     try {
         const userId = req.userId;
         // List view only needs summary fields — feedback blobs (full reports,
-        // emotion history, system prompts) can reach MBs per user.
+        // system prompts) can reach MBs per user.
         const sessions = await prisma.session.findMany({
             where: { userId },
             orderBy: { createdAt: 'desc' },
@@ -1573,6 +1444,3 @@ export const clearHistory = async (req: Request, res: Response) => {
         res.status(500).json({ error: 'Failed to clear history' });
     }
 };
-
-// (Hume token endpoint removed — emotion detection is fully client-side via
-// VITE_HUME_API_KEY; the server never needed Hume credentials.)
