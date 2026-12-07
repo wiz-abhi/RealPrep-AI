@@ -234,7 +234,6 @@ export const PreJoinPage = () => {
                                 <li>🎙 <strong className="text-white/70">Hands-free</strong> — toggle the radio icon and just talk; interrupt the AI anytime</li>
                                 <li className="max-md:hidden">⌨️ <strong className="text-white/70">Push-to-talk</strong> — hold Spacebar as a fallback</li>
                                 <li className="md:hidden">🎙 <strong className="text-white/70">Microphone</strong> — tap to speak, then tap again to send</li>
-                                <li>🔁 <strong className="text-white/70">Repeat</strong> — replay the last question from the header</li>
                                 <li>⏸ <strong className="text-white/70">Pause</strong> — freezes the timer if you need a break</li>
                             </ul>
                         </GlassCard>

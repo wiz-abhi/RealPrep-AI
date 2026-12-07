@@ -152,7 +152,8 @@ body {
 
   .interview-workspace {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 9rem auto minmax(9rem, 1fr);
     gap: 0.5rem;
   }
@@ -162,13 +163,25 @@ body {
   }
 
   .interview-avatar {
-    grid-area: 1 / 1;
+    grid-row: 1;
     min-width: 0;
   }
 
   .interview-self-view {
-    grid-area: 1 / 2;
-    min-width: 0;
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 20;
+    width: clamp(4.75rem, 23vw, 6rem);
+    aspect-ratio: 4 / 3;
+    box-shadow: 0 4px 16px #0008;
+  }
+
+  .interview-floating-status {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 20;
   }
 
   .interview-workspace--coding .interview-self-view {
@@ -176,7 +189,7 @@ body {
   }
 
   .interview-toolbar {
-    grid-area: 2 / 1 / auto / -1;
+    grid-row: 2;
     padding: 0.25rem;
     border: 1px solid var(--border-glass);
     border-radius: 0.5rem;
@@ -189,15 +202,20 @@ body {
 
   .interview-workspace--coding .interview-toolbar {
     grid-row: 1;
+    justify-content: flex-end;
+  }
+
+  .interview-workspace--coding .interview-floating-status {
+    top: 0.875rem;
   }
 
   .interview-editor {
-    grid-area: 2 / 1 / auto / -1;
+    grid-row: 2;
     min-width: 0;
   }
 
   .interview-transcript {
-    grid-area: 3 / 1 / auto / -1;
+    grid-row: 3;
     min-height: 0;
     min-width: 0;
   }
@@ -227,6 +245,11 @@ body {
 
   .interview-workspace--text .interview-toolbar {
     grid-row: 1;
+    justify-content: flex-end;
+  }
+
+  .interview-workspace--text .interview-floating-status {
+    top: 0.875rem;
   }
 
   .interview-workspace--text .interview-transcript {

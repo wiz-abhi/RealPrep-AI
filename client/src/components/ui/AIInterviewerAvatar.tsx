@@ -234,13 +234,13 @@ export const AIInterviewerAvatar: React.FC<AIInterviewerAvatarProps> = ({
                 </div>
 
                 {/* Name & Role */}
-                <div className="text-center mb-3 max-md:mb-1.5 max-md:px-1">
+                <div className="text-center mb-3 max-md:mb-0 max-md:px-1">
                     <p className="text-sm font-medium text-white/80">{name}</p>
                     <p className="text-[10px] text-white/35 uppercase tracking-wider max-md:tracking-normal">{role}</p>
                 </div>
 
                 {/* Status badge */}
-                <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs border transition-all duration-300 ${
+                <div className={`hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs border transition-all duration-300 ${
                     isSpeaking ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' :
                     isProcessing ? 'bg-yellow-400/15 text-yellow-400 border-yellow-400/25' :
                     isListening ? 'bg-blue-500/15 text-blue-400 border-blue-500/25' :

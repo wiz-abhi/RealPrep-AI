@@ -348,15 +348,6 @@ export const InterviewPage = () => {
         });
     }, []);
 
-    // ── Phase 3.4: repeat last question (no LLM call — just replay audio) ──
-    const handleRepeat = useCallback(() => {
-        const lastAi = [...messages].reverse().find(m => m.sender === 'ai' && m.text?.trim());
-        if (lastAi) {
-            stopSpeaking();
-            void playResponse(lastAi.text);
-        }
-    }, [messages, playResponse, stopSpeaking]);
-
     // ── Phase 2.6: pause / resume ──
     const pauseInterview = useCallback(async () => {
         if (pausedRef.current) return;
@@ -943,6 +934,19 @@ export const InterviewPage = () => {
         );
     }
 
+    const status = isLoading ? { label: 'Processing...', text: 'text-yellow-400', dot: 'bg-yellow-400 animate-pulse' }
+        : isSpeaking ? { label: 'AI Speaking...', text: 'text-blue-400', dot: 'bg-blue-400 animate-pulse' }
+        : isRecording ? { label: 'Listening...', text: 'text-green-400', dot: 'bg-green-400 animate-pulse' }
+        : { label: 'Ready', text: 'text-white/40 max-md:text-white/70', dot: 'bg-white/30 max-md:bg-emerald-400' };
+    const statusBadge = (
+        <div role="status" className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/50 border border-white/10 max-md:bg-black/85 max-md:px-2.5">
+            <span className={`flex items-center gap-2 whitespace-nowrap text-xs ${status.text}`}>
+                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${status.dot}`} />
+                {status.label}
+            </span>
+        </div>
+    );
+
     return (
         <div className="h-dvh md:h-screen bg-black text-white flex flex-col overflow-hidden">
             {/* Header with status indicators */}
@@ -959,39 +963,7 @@ export const InterviewPage = () => {
                             {phaseLabel}
                         </span>
                     )}
-                    <button
-                        onClick={handleRepeat}
-                        disabled={isSpeaking}
-                        className="text-[10px] px-2 py-0.5 rounded text-white/40 hover:text-white hover:bg-white/5 border border-white/10 disabled:opacity-30 transition-colors max-md:min-h-9 max-md:shrink-0"
-                        title="Replay the interviewer's last message"
-                    >
-                        🔁 Repeat
-                    </button>
-
-                    {/* Visual Status Indicator */}
-                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/50 border border-white/10 max-md:shrink-0 max-md:px-2">
-                        {isLoading ? (
-                            <span className="flex items-center gap-2 text-xs text-yellow-400">
-                                <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-                                Processing...
-                            </span>
-                        ) : isSpeaking ? (
-                            <span className="flex items-center gap-2 text-xs text-blue-400">
-                                <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
-                                AI Speaking...
-                            </span>
-                        ) : isRecording ? (
-                            <span className="flex items-center gap-2 text-xs text-green-400">
-                                <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                                Listening...
-                            </span>
-                        ) : (
-                            <span className="flex items-center gap-2 text-xs text-white/40">
-                                <span className="w-2 h-2 rounded-full bg-white/30" />
-                                Ready
-                            </span>
-                        )}
-                    </div>
+                    <div className="hidden md:block">{statusBadge}</div>
                 </div>
                 <div className="flex items-center gap-3 max-md:-order-1 max-md:gap-2">
                     {/* Countdown timer — inline in the header (no more floating overlap) */}
@@ -1089,6 +1061,7 @@ export const InterviewPage = () => {
                 <div className="flex-1 flex flex-col max-md:min-w-0">
                     <div className="flex-1 p-4 overflow-y-auto md:overflow-hidden max-md:min-h-0 max-md:px-3 max-md:pt-0 max-md:pb-3">
                         <div className={`w-full h-full flex flex-col md:flex-row gap-4 interview-workspace ${showEditor ? 'interview-workspace--coding' : voiceMode ? '' : 'interview-workspace--text'}`}>
+                            <div className="interview-floating-status md:hidden">{statusBadge}</div>
                             {/* Transcript/Chat Panel - Optional */}
                             {showChat && (
                                 <div className="w-full md:w-72 shrink-0 interview-transcript bg-black/50 border border-white/10 rounded-lg overflow-hidden flex flex-col">
@@ -1106,7 +1079,10 @@ export const InterviewPage = () => {
                             {/* User Cam */}
                             <div className="flex-1 relative bg-black border border-white/10 rounded-lg overflow-hidden md:min-h-0 interview-self-view">
                                 <Webcam audio={false} className="w-full h-full object-cover" />
-                                <div className="absolute bottom-3 left-3 bg-black/70 px-2 py-1 rounded text-xs text-white/60 max-md:bottom-2 max-md:left-2 max-md:max-w-[calc(100%-1rem)] max-md:truncate">{(user as any)?.name || 'You'}</div>
+                                <div className="absolute bottom-3 left-3 bg-black/70 px-2 py-1 rounded text-xs text-white/60 max-md:bottom-1 max-md:left-1 max-md:px-1.5 max-md:py-0.5 max-md:text-[10px]">
+                                    <span className="hidden md:inline">{user?.name || 'You'}</span>
+                                    <span className="md:hidden">You</span>
+                                </div>
                             </div>
 
                             {/* Center Icons — column on desktop, horizontal bar on mobile */}
