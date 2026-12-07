@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { llm, generateReportJson, extractJsonObject } from '../services/llm';
-import { INTERVIEWER_PERSONAS } from '../services/personas';
+import { buildInitialGreeting, INTERVIEWER_PERSONAS } from '../services/personas';
 import { runCode, isRunnable, formatExecutionForPrompt } from '../services/executor';
 import prisma from '../db';
 import { interviewReportSchema, improvementPlanSchema } from '../schemas';
@@ -364,7 +364,7 @@ ${convo.slice(0, 6000)}`;
 };
 
 // Shared: build the extra system context (time + phase + summary).
-const buildTurnContext = (
+export const buildTurnContext = (
     feedback: any,
     remainingSeconds: number,
     totalDurationSeconds: number
@@ -377,6 +377,10 @@ const buildTurnContext = (
     }
 
     ctx += buildPhaseContext(feedback);
+
+    if (feedback?.openingSmallTalk === true && feedback?.progress?.questionsAsked === 0 && remainingSeconds > 120) {
+        ctx += `\n\nOPENING TURN: You’ve already introduced yourself and asked how the candidate’s day is going. Briefly acknowledge their actual answer, then ask them to tell you a little about themselves. Keep it to one short acknowledgment and one question. If they already introduced themselves or explicitly asked to skip the introduction, acknowledge that and continue with their requested focus. Don’t reintroduce yourself.`;
+    }
 
     if (totalDurationSeconds > 0) {
         const pct = (remainingSeconds / totalDurationSeconds) * 100;
@@ -419,8 +423,8 @@ export const startSession = async (req: Request, res: Response) => {
 
         if (!resumeId) return res.status(400).json({ error: 'Missing resumeId' });
 
-        const validTypes = ['technical', 'behavioral', 'systemDesign'];
-        const type = validTypes.includes(interviewType) ? interviewType : 'technical';
+        const validTypes = ['technical', 'behavioral', 'systemDesign'] as const;
+        const type = validTypes.find((validType) => validType === interviewType) ?? 'technical';
         const parsedDuration = Math.max(1, Math.min(120, Number(durationMinutes) || 30));
 
         const resume = await retryDbOperation(() =>
@@ -562,30 +566,13 @@ Respond with ONLY a JSON array of strings, like: ["JavaScript", "React", "Node.j
             type
         );
 
-        const candidateContext = `
-Candidate Name: ${userName}
-Skills: ${skills.join(', ')}
-Resume Summary: ${resumeText.slice(0, 500)}${resumeText.length > 500 ? '...' : ''}
-Interview Type: ${type}
-Focus: ${sanitizeUserPrompt(instructionPrompt) || 'General interview'}
-`;
-
-        // Generate the greeting and the interview plan concurrently.
-        const [initialMessageResult, plan] = await Promise.all([
-            llm
-                .generateInitialGreeting(systemInstruction, candidateContext)
-                .catch((err) => {
-                    console.error('Initial greeting failed:', err);
-                    return `Hi ${userName}! Thanks for joining today. Could you start by introducing yourself and telling me a bit about your background?`;
-                }),
-            generateInterviewPlan(
-                session.type as string,
-                sanitizeUserPrompt(instructionPrompt),
-                skills,
-                resumeText
-            ),
-        ]);
-        const cleanedInitial = cleanInterviewerPrefix(initialMessageResult);
+        const initialMessage = buildInitialGreeting(type, userName);
+        const plan = await generateInterviewPlan(
+            session.type as string,
+            sanitizeUserPrompt(instructionPrompt),
+            skills,
+            resumeText
+        );
 
         // Store the real systemInstruction + interview plan now that we have them.
         await retryDbOperation(() =>
@@ -598,6 +585,7 @@ Focus: ${sanitizeUserPrompt(instructionPrompt) || 'General interview'}
                         startedAt: (session.feedback as any).startedAt,
                         durationMinutes: parsedDuration,
                         plan,
+                        openingSmallTalk: true,
                         progress: { questionsAsked: 0 },
                     },
                 },
@@ -609,7 +597,7 @@ Focus: ${sanitizeUserPrompt(instructionPrompt) || 'General interview'}
                 data: {
                     sessionId: session.id,
                     sender: 'ai',
-                    text: cleanedInitial,
+                    text: initialMessage,
                     timestamp: new Date(),
                 },
             })
@@ -619,9 +607,9 @@ Focus: ${sanitizeUserPrompt(instructionPrompt) || 'General interview'}
             success: true,
             data: {
                 sessionId: session.id,
-                initialMessage: cleanedInitial,
+                initialMessage,
                 agentArgs: {
-                    initialMessage: cleanedInitial,
+                    initialMessage,
                     skills,
                     instructionPrompt: sanitizeUserPrompt(instructionPrompt),
                     interviewType: type,

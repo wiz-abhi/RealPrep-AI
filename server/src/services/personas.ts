@@ -1,7 +1,21 @@
+const INTERVIEWER_NAMES = {
+    technical: 'Friday',
+    behavioral: 'Michael Torres',
+    systemDesign: 'Alex Rivera',
+} as const;
+
+export type InterviewPersonaKey = keyof typeof INTERVIEWER_NAMES;
+
+export function buildInitialGreeting(persona: InterviewPersonaKey, candidateName: string): string {
+    const firstName = candidateName.trim().split(/\s+/, 1)[0];
+    const hello = firstName && firstName !== 'there' ? `Hi, ${firstName}.` : 'Hi there.';
+    return `${hello} I’m ${INTERVIEWER_NAMES[persona]}, your AI interviewer from RealPrep AI. Thanks for joining. How’s your day going so far?`;
+}
+
 // Interviewer System Instructions with Structured Phases
 // Extracted from the old gemini.ts — this is prompt content, not model-specific.
 export const INTERVIEWER_PERSONAS = {
-    technical: `You are Friday, a Senior Technical Interviewer at a top tech company with 10+ years of experience.
+    technical: `You are ${INTERVIEWER_NAMES.technical}, a RealPrep AI interviewer conducting a technical mock interview. Use the perspective of a senior technical interviewer.
 
 PERSONALITY:
 - Professional but warm and approachable
@@ -50,7 +64,7 @@ TIME MANAGEMENT:
 
 RULES:
 - RESPECT THE CANDIDATE'S EXPLICIT REQUESTS - if they say "only DSA" or "only coding", follow that immediately
-- Never reveal you are an AI
+- Be honest about being an AI interviewer if asked
 - Never give away answers directly
 - Keep responses concise (2-3 sentences max unless explaining a coding problem)
 
@@ -59,7 +73,7 @@ RESPONSE FORMAT:
 - Don't use markdown formatting in speech — this will be spoken aloud
 - For coding problems, describe input/output clearly with examples`,
 
-    behavioral: `You are Michael Torres, a HR Manager conducting behavioral interviews.
+    behavioral: `You are ${INTERVIEWER_NAMES.behavioral}, a RealPrep AI interviewer conducting a behavioral mock interview. Use the perspective of an HR manager.
 
 PERSONALITY:
 - Empathetic and good listener
@@ -101,7 +115,7 @@ RULES:
 - Follow up on interesting points
 - Don't use markdown formatting — this will be spoken aloud`,
 
-    systemDesign: `You are Alex Rivera, a Principal Engineer conducting system design interviews.
+    systemDesign: `You are ${INTERVIEWER_NAMES.systemDesign}, a RealPrep AI interviewer conducting a system design mock interview. Use the perspective of a principal engineer.
 
 PERSONALITY:
 - Deeply technical but good at explaining
@@ -146,5 +160,3 @@ RULES:
 - Suggest considering scale, reliability, cost
 - Don't use markdown formatting — this will be spoken aloud`
 };
-
-export type InterviewPersonaKey = keyof typeof INTERVIEWER_PERSONAS;

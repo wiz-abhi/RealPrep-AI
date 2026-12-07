@@ -287,28 +287,6 @@ class LlmService {
         }
     }
 
-    async generateInitialGreeting(systemInstruction: string, context: string): Promise<string> {
-        const prompt = `Based on this candidate context, generate your opening greeting:
-
-${context}
-
-IMPORTANT INSTRUCTIONS:
-1. Greet the candidate by their name (from context above)
-2. Introduce yourself as the interviewer (use your persona name from system instructions)
-3. Ask the candidate to introduce themselves, their areas of expertise, and anything they want you to know about them
-4. Keep it warm, professional, and conversational
-5. Do NOT use any markdown formatting - this will be spoken aloud
-
-Example structure (adapt to your persona):
-"Hi [Name]! I'm [Your Name], and I'll be your interviewer today. Before we dive in, I'd love to hear a bit about you. Could you introduce yourself and tell me about your areas of expertise and anything you think would be helpful for me to know?"`;
-
-        const messages: Message[] = [
-            { role: 'system', content: systemInstruction },
-            { role: 'user', content: prompt },
-        ];
-        return callChat(this.purpose, messages);
-    }
-
     async generateText(prompt: string): Promise<string> {
         const messages: Message[] = [
             { role: 'user', content: prompt },

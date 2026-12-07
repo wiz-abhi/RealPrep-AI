@@ -3,9 +3,29 @@ import {
     sanitizeUserPrompt,
     computeRemainingSeconds,
     computePhaseInfo,
+    buildTurnContext,
 } from '../controllers/interview.controller';
+import { buildInitialGreeting } from '../services/personas';
 import { verifyRazorpaySignature, creditsForPaise, CREDITS_PER_RUPEE } from '../utils/payment';
 import crypto from 'crypto';
+
+describe('Interview opening', () => {
+    it('greets the candidate with the chosen RealPrep interviewer and one opening question', () => {
+        expect(buildInitialGreeting('technical', '  Abhishek Gupta  ')).toBe(
+            'Hi, Abhishek. I’m Friday, your AI interviewer from RealPrep AI. Thanks for joining. How’s your day going so far?'
+        );
+        expect(buildInitialGreeting('behavioral', '')).toContain('Hi there. I’m Michael Torres');
+        expect(buildInitialGreeting('systemDesign', 'Abhishek')).toContain('I’m Alex Rivera');
+    });
+
+    it('asks for a brief introduction after the icebreaker for new sessions only', () => {
+        const feedback = { openingSmallTalk: true, progress: { questionsAsked: 0 } };
+        expect(buildTurnContext(feedback, 900, 900)).toContain('Briefly acknowledge their actual answer');
+        expect(buildTurnContext({ progress: { questionsAsked: 0 } }, 900, 900)).not.toContain('OPENING TURN');
+        expect(buildTurnContext({ ...feedback, progress: { questionsAsked: 1 } }, 900, 900)).not.toContain('OPENING TURN');
+        expect(buildTurnContext(feedback, 60, 900)).not.toContain('OPENING TURN');
+    });
+});
 
 // ── sanitizeUserPrompt ──
 describe('sanitizeUserPrompt', () => {

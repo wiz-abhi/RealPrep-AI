@@ -87,7 +87,7 @@ describe('LLM provider selection', () => {
             .mockResolvedValueOnce(reportResponse(report));
         vi.stubGlobal('fetch', fetchMock);
 
-        await expect(llm.generateInitialGreeting('Interview the candidate', 'Sample candidate')).resolves.toBe('Welcome!');
+        await expect(llm.generateInterviewResponse('Interview the candidate', [], 'I’m doing well.')).resolves.toBe('Welcome!');
         await expect(collectTurn()).resolves.toEqual(['Tell me more.']);
         await expect(generateReportJson('Evaluate the interview', interviewReportSchema)).resolves.toMatchObject(report);
         const requests = fetchMock.mock.calls.map(([, request]) => JSON.parse(String(request?.body)));
