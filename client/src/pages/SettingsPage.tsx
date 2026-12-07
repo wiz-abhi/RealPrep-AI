@@ -128,7 +128,7 @@ export const SettingsPage = () => {
         <div className="flex min-h-screen bg-black text-white">
             <Sidebar />
 
-            <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24">
+            <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24">
                 <div className="max-w-2xl mx-auto space-y-6">
                     {/* Header */}
                     <div className="flex items-center justify-between">

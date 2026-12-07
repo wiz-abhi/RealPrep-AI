@@ -56,7 +56,7 @@ export const ProfilePage = () => {
         return (
             <div className="flex min-h-screen bg-black">
                 <Sidebar />
-                <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24 flex items-center justify-center">
+                <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24 flex items-center justify-center">
                     <PageLoader text="Loading profile..." />
                 </main>
             </div>
@@ -67,7 +67,7 @@ export const ProfilePage = () => {
         <div className="flex min-h-screen bg-black text-white">
             <Sidebar />
 
-            <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24">
+            <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24">
                 <div className="max-w-4xl mx-auto space-y-6">
                     {/* Header */}
                     <div className="flex items-center justify-between">
@@ -82,19 +82,19 @@ export const ProfilePage = () => {
 
                     {/* User Info */}
                     <GlassCard className="p-6">
-                        <div className="flex items-center gap-6">
-                            <div className="w-16 h-16 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-xl font-light">
+                        <div className="flex items-center gap-3 md:gap-6">
+                            <div className="w-12 h-12 md:w-16 md:h-16 max-md:shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-xl font-light">
                                 {user?.name?.charAt(0).toUpperCase() || 'U'}
                             </div>
                             <div>
-                                <h2 className="text-xl font-light">{user?.name || 'User'}</h2>
-                                <p className="text-white/40 text-sm">{user?.email}</p>
+                                <h2 className="text-xl font-light max-md:wrap-anywhere">{user?.name || 'User'}</h2>
+                                <p className="text-white/40 text-sm max-md:wrap-anywhere">{user?.email}</p>
                             </div>
                         </div>
                     </GlassCard>
 
                     {/* Stats */}
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-3 gap-2 md:gap-4 max-md:[&>div]:px-1">
                         <GlassCard hover className="p-5 text-center">
                             <div className="text-2xl font-light text-white/90">
                                 {stats?.totalInterviews || 0}
@@ -136,11 +136,11 @@ export const ProfilePage = () => {
                                         className="flex items-center justify-between p-4 rounded border border-white/5 hover:bg-white/5 transition-colors"
                                     >
                                         <div>
-                                            <h4 className="text-sm text-white/80">{resume.fileUrl}</h4>
+                                            <h4 className="text-sm text-white/80 max-md:wrap-anywhere">{resume.fileUrl}</h4>
                                             <p className="text-xs text-white/30">
                                                 {new Date(resume.createdAt).toLocaleDateString()}
                                             </p>
-                                            <div className="flex gap-1 mt-2">
+                                            <div className="flex flex-wrap gap-1 mt-2">
                                                 {resume.skills?.slice(0, 3).map((skill: string, i: number) => (
                                                     <span
                                                         key={i}

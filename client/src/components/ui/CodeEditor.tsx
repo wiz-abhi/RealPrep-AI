@@ -154,7 +154,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                     <select
                         value={language}
                         onChange={handleLanguageChange}
-                        className="bg-[#373b41] text-xs text-cyan-400 px-2 py-1 rounded focus:outline-none border border-white/10"
+                        className="bg-[#373b41] text-xs text-cyan-400 px-2 py-1 rounded focus:outline-none border border-white/10 max-md:min-h-10"
                         disabled={isSubmitting}
                     >
                         <option value="javascript">JavaScript</option>
@@ -166,7 +166,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                 <div className="flex items-center gap-3">
                     <button
                         onClick={handleReset}
-                        className="text-gray-400 hover:text-white transition-colors text-sm"
+                        className="text-gray-400 hover:text-white transition-colors text-sm max-md:size-11"
                         title="Reset code"
                         disabled={isSubmitting}
                     >
@@ -191,7 +191,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                         disabled={isSubmitting}
                         style={{
                             fontFamily: '"Fira Code", "Fira Mono", monospace',
-                            fontSize: 14,
+                            fontSize: 'var(--code-editor-font-size, 14px)',
                             minHeight: '100%',
                             backgroundColor: '#1d1f21',
                             color: '#c5c8c6',
@@ -246,7 +246,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                 <button
                     onClick={handleSubmit}
                     disabled={isSubmitting || !code.trim()}
-                    className="px-4 py-1.5 bg-green-600 hover:bg-green-500 disabled:bg-gray-600 disabled:cursor-not-allowed text-white text-xs font-bold rounded flex items-center gap-2 transition-colors"
+                    className="px-4 py-1.5 bg-green-600 hover:bg-green-500 disabled:bg-gray-600 disabled:cursor-not-allowed text-white text-xs font-bold rounded flex items-center gap-2 transition-colors max-md:min-h-11"
                 >
                     {isSubmitting ? (
                         <>

@@ -7,7 +7,7 @@ interface AppLayoutProps {
 
 export const AppLayout = ({ children }: AppLayoutProps) => {
     return (
-        <div className="min-h-screen w-full bg-black text-white relative selection:bg-white/20">
+        <div className="min-h-dvh md:min-h-screen w-full bg-black text-white relative selection:bg-white/20">
             {/* Subtle grid pattern */}
             <div
                 className="fixed inset-0 opacity-[0.02] pointer-events-none"

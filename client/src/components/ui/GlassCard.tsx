@@ -15,7 +15,7 @@ export const GlassCard = ({
     return (
         <div
             className={`
-                glass rounded-lg p-6 relative overflow-hidden transition-all duration-300
+                glass rounded-lg p-6 max-md:p-4 relative overflow-hidden transition-all duration-300
                 ${hover ? 'glow-hover hover-lift cursor-pointer' : ''}
                 ${className}
             `}

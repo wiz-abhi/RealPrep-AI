@@ -54,6 +54,7 @@ export const InterviewPage = () => {
 
     const chatEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+    const openedEditorFor = useRef(-1);
     // Guards the greeting auto-play against React StrictMode double effects.
     const initialPlayedRef = useRef(false);
     // True after the user interrupts the AI (barge-in / Escape / pause) —
@@ -99,7 +100,13 @@ export const InterviewPage = () => {
 
     // Scroll to bottom when messages change
     useEffect(() => {
-        chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        const end = chatEndRef.current;
+        if (window.matchMedia('(min-width: 48rem)').matches) {
+            end?.scrollIntoView({ behavior: 'smooth' });
+        } else {
+            const transcript = end?.parentElement;
+            transcript?.scrollTo({ top: transcript.scrollHeight, behavior: 'smooth' });
+        }
     }, [messages]);
 
     // Fetch session details on mount
@@ -757,12 +764,13 @@ export const InterviewPage = () => {
             ];
             const lowerText = lastMessage.text.toLowerCase();
             const isCodingQuestion = codingKeywords.some(kw => lowerText.includes(kw));
-            if (isCodingQuestion && !showEditor) {
+            if (isCodingQuestion && openedEditorFor.current !== messages.length - 1) {
+                openedEditorFor.current = messages.length - 1;
                 setShowEditor(true);
                 setShowChat(true); // Show both for context
             }
         }
-    }, [messages, showEditor]);
+    }, [messages]);
 
     // Show confirmation modal when clicking End Interview
     const handleEndInterviewClick = () => {
@@ -842,7 +850,7 @@ export const InterviewPage = () => {
                     <span className="text-[8px] mb-0.5 text-white/30">
                         {m.sender === 'user' ? 'You' : 'AI'} {m.timestamp ? `• ${formatMsgTime(m.timestamp)}` : ''}
                     </span>
-                    <div className={`max-w-[90%] px-3 py-2 rounded text-[11px] leading-relaxed shadow-sm ${
+                    <div className={`max-w-[90%] px-3 py-2 rounded text-sm md:text-[11px] max-md:wrap-anywhere leading-relaxed shadow-sm ${
                         m.sender === 'user' 
                             ? 'bg-zinc-800 text-white border border-white/5 rounded-tr-none' 
                             : 'bg-zinc-900 text-white/95 border border-white/5 rounded-tl-none'
@@ -854,7 +862,7 @@ export const InterviewPage = () => {
             {isRecording && voiceMode && (
                 <div className="flex flex-col items-end animate-pulse">
                     <span className="text-[8px] mb-0.5 text-white/30">Speaking...</span>
-                    <div className="max-w-[90%] px-3 py-2 rounded text-[10px] bg-white/5 border border-dashed border-white/10 text-white/30 rounded-tr-none">
+                    <div className="max-w-[90%] px-3 py-2 rounded text-xs md:text-[10px] max-md:wrap-anywhere bg-white/5 border border-dashed border-white/10 text-white/30 rounded-tr-none">
                         {interimTranscript || transcript || "..."}
                     </div>
                 </div>
@@ -883,14 +891,15 @@ export const InterviewPage = () => {
                     value={textInput}
                     onChange={handleInputChange}
                     placeholder="Type your response..."
-                    className="flex-1 bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white placeholder-white/30 focus:outline-none focus:border-white/20"
+                    className="flex-1 max-md:min-w-0 bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white placeholder-white/30 focus:outline-none focus:border-white/20"
                     disabled={isLoading}
                     autoFocus
                 />
                 <button
                     type="submit"
+                    aria-label="Send answer"
                     disabled={!textInput.trim() || isLoading}
-                    className="px-3 py-2 bg-white/10 border border-white/10 rounded hover:bg-white/15 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                    className="px-3 py-2 max-md:min-w-11 max-md:shrink-0 bg-white/10 border border-white/10 rounded hover:bg-white/15 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                 >
                     <Send size={14} className="text-white/70" />
                 </button>
@@ -935,32 +944,32 @@ export const InterviewPage = () => {
     }
 
     return (
-        <div className="h-screen bg-black text-white flex flex-col overflow-hidden">
+        <div className="h-dvh md:h-screen bg-black text-white flex flex-col overflow-hidden">
             {/* Header with status indicators */}
-            <header className="h-12 shrink-0 flex items-center justify-between px-6 border-b border-white/5 bg-black/50">
-                <div className="flex items-center gap-4">
-                    <span className="text-[10px] text-white/30">
+            <header className="h-12 shrink-0 flex items-center justify-between px-6 border-b border-white/5 bg-black/50 interview-header">
+                <div className="flex items-center gap-4 max-md:min-w-0 max-md:gap-2">
+                    <span className="text-[10px] text-white/30 max-md:hidden">
                         Session: {sessionId?.slice(0, 8)}
                     </span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded ${voiceMode ? 'bg-white/10 text-white/60' : 'bg-white/5 text-white/40'}`}>
+                    <span className={`text-[10px] px-2 py-0.5 rounded max-md:hidden ${voiceMode ? 'bg-white/10 text-white/60' : 'bg-white/5 text-white/40'}`}>
                         {voiceMode ? '🎤 Voice' : '⌨️ Text'}
                     </span>
                     {phaseLabel && (
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/20" title="Interview progress">
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/20 max-md:mr-auto max-md:min-w-0 max-md:truncate" title={phaseLabel}>
                             {phaseLabel}
                         </span>
                     )}
                     <button
                         onClick={handleRepeat}
                         disabled={isSpeaking}
-                        className="text-[10px] px-2 py-0.5 rounded text-white/40 hover:text-white hover:bg-white/5 border border-white/10 disabled:opacity-30 transition-colors"
+                        className="text-[10px] px-2 py-0.5 rounded text-white/40 hover:text-white hover:bg-white/5 border border-white/10 disabled:opacity-30 transition-colors max-md:min-h-9 max-md:shrink-0"
                         title="Replay the interviewer's last message"
                     >
                         🔁 Repeat
                     </button>
 
                     {/* Visual Status Indicator */}
-                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/50 border border-white/10">
+                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/50 border border-white/10 max-md:shrink-0 max-md:px-2">
                         {isLoading ? (
                             <span className="flex items-center gap-2 text-xs text-yellow-400">
                                 <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
@@ -984,9 +993,9 @@ export const InterviewPage = () => {
                         )}
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 max-md:-order-1 max-md:gap-2">
                     {/* Countdown timer — inline in the header (no more floating overlap) */}
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-white/15" title="Time remaining">
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-white/15 max-md:mr-auto" title="Time remaining">
                         <Clock className="w-3.5 h-3.5 text-white/50" />
                         <span className={`text-sm font-mono font-bold tabular-nums ${timerColor}`}>
                             {formatTime(remainingSeconds)}
@@ -994,7 +1003,7 @@ export const InterviewPage = () => {
                     </div>
                     <button
                         onClick={isPaused ? resumeInterview : pauseInterview}
-                        className={`px-3 py-1.5 text-xs border rounded transition-colors ${
+                        className={`px-3 py-1.5 text-xs border rounded transition-colors max-md:min-h-11 ${
                             isPaused
                                 ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/30'
                                 : 'text-white/50 hover:text-white border-white/10 hover:bg-white/5'
@@ -1003,7 +1012,7 @@ export const InterviewPage = () => {
                     >
                         {isPaused ? '▶ Resume' : '⏸ Pause'}
                     </button>
-                    <button onClick={handleEndInterviewClick} className="px-3 py-1.5 text-xs text-white/50 hover:text-white border border-white/10 rounded hover:bg-white/5 transition-colors">
+                    <button onClick={handleEndInterviewClick} className="px-3 py-1.5 text-xs text-white/50 hover:text-white border border-white/10 rounded hover:bg-white/5 transition-colors max-md:min-h-11">
                         End Interview
                     </button>
                 </div>
@@ -1033,12 +1042,12 @@ export const InterviewPage = () => {
             {/* End Interview Confirmation Modal */}
             {showEndModal && (
                 <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-                    <div className="bg-zinc-900 border border-white/10 rounded-lg p-6 max-w-md w-full mx-4">
+                    <div className="bg-zinc-900 border border-white/10 rounded-lg p-6 max-w-md w-full mx-4 max-md:max-h-[calc(100dvh-2rem)] max-md:overflow-y-auto">
                         <h3 className="text-lg font-medium text-white mb-2">End Interview?</h3>
                         <p className="text-sm text-white/60 mb-6">
                             Would you like to save your interview transcript and generate a performance report, or close immediately without saving?
                         </p>
-                        <div className="flex gap-3">
+                        <div className="flex gap-3 max-md:flex-col">
                             <button
                                 onClick={handleCloseImmediately}
                                 className="flex-1 px-4 py-2 text-sm text-white/50 hover:text-white border border-white/10 rounded hover:bg-white/5 transition-colors"
@@ -1076,19 +1085,18 @@ export const InterviewPage = () => {
             )}
 
             {/* Main Area */}
-            <div className="flex-1 flex overflow-hidden pt-2">
-                <div className="flex-1 flex flex-col">
-                    {/* Video/Grid Container — row on desktop, stacked column on mobile */}
-                    <div className="flex-1 p-4 overflow-y-auto md:overflow-hidden">
-                        <div className="w-full h-full flex flex-col md:flex-row gap-4">
+            <div className="flex-1 flex overflow-hidden pt-2 max-md:min-h-0">
+                <div className="flex-1 flex flex-col max-md:min-w-0">
+                    <div className="flex-1 p-4 overflow-y-auto md:overflow-hidden max-md:min-h-0 max-md:px-3 max-md:pt-0 max-md:pb-3">
+                        <div className={`w-full h-full flex flex-col md:flex-row gap-4 interview-workspace ${showEditor ? 'interview-workspace--coding' : voiceMode ? '' : 'interview-workspace--text'}`}>
                             {/* Transcript/Chat Panel - Optional */}
                             {showChat && (
-                                <div className="w-full md:w-72 shrink-0 h-56 md:h-auto order-3 md:order-none bg-black/50 border border-white/10 rounded-lg overflow-hidden flex flex-col">
+                                <div className="w-full md:w-72 shrink-0 interview-transcript bg-black/50 border border-white/10 rounded-lg overflow-hidden flex flex-col">
                                     <div className="h-10 shrink-0 flex items-center justify-between px-3 border-b border-white/5">
                                         <span className="text-[10px] uppercase tracking-wider text-white/40">{voiceMode ? 'Transcript' : 'Chat'}</span>
-                                        <button onClick={() => setShowChat(false)} className="text-white/30 hover:text-white/60"><X size={12} /></button>
+                                        <button aria-label="Close transcript" onClick={() => setShowChat(false)} className="text-white/30 hover:text-white/60 max-md:grid max-md:size-10 max-md:place-items-center"><X size={12} /></button>
                                     </div>
-                                    <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                                    <div className="flex-1 overflow-y-auto p-3 space-y-2 max-md:min-h-0 max-md:overscroll-contain">
                                         {renderMessages()}
                                     </div>
                                     {!voiceMode && renderTextInput()}
@@ -1096,17 +1104,17 @@ export const InterviewPage = () => {
                             )}
 
                             {/* User Cam */}
-                            <div className="flex-1 relative bg-black border border-white/10 rounded-lg overflow-hidden min-h-44 md:min-h-0 order-2 md:order-none">
+                            <div className="flex-1 relative bg-black border border-white/10 rounded-lg overflow-hidden md:min-h-0 interview-self-view">
                                 <Webcam audio={false} className="w-full h-full object-cover" />
-                                <div className="absolute bottom-3 left-3 bg-black/70 px-2 py-1 rounded text-xs text-white/60">{(user as any)?.name || 'You'}</div>
+                                <div className="absolute bottom-3 left-3 bg-black/70 px-2 py-1 rounded text-xs text-white/60 max-md:bottom-2 max-md:left-2 max-md:max-w-[calc(100%-1rem)] max-md:truncate">{(user as any)?.name || 'You'}</div>
                             </div>
 
                             {/* Center Icons — column on desktop, horizontal bar on mobile */}
-                            <div className="w-full md:w-14 shrink-0 flex flex-row md:flex-col items-center justify-center gap-3 order-4 md:order-none">
-                                <button aria-label="Toggle transcript panel" onClick={() => setShowChat(!showChat)} className={`p-2.5 rounded transition-all ${showChat ? 'bg-white/10 text-white' : 'text-white/30 hover:text-white hover:bg-white/5'}`} title="Transcript">
+                            <div className="w-full md:w-14 shrink-0 flex flex-row md:flex-col items-center justify-center gap-3 interview-toolbar">
+                                <button aria-label="Toggle transcript panel" aria-pressed={showChat} onClick={() => setShowChat(!showChat)} className={`p-2.5 rounded transition-all ${showChat ? 'bg-white/10 text-white' : 'text-white/30 hover:text-white hover:bg-white/5'}`} title="Transcript">
                                     <MessageSquare size={16} />
                                 </button>
-                                <button aria-label={voiceMode ? 'Switch to text mode' : 'Switch to voice mode'} onClick={toggleVoiceMode} className={`p-2.5 rounded transition-all ${!voiceMode ? 'bg-white/10 text-white' : 'text-white/30 hover:text-white hover:bg-white/5'}`} title="Toggle Voice/Text">
+                                <button aria-label={voiceMode ? 'Switch to text mode' : 'Switch to voice mode'} onClick={toggleVoiceMode} className={`p-2.5 rounded max-md:hidden transition-all ${!voiceMode ? 'bg-white/10 text-white' : 'text-white/30 hover:text-white hover:bg-white/5'}`} title="Toggle Voice/Text">
                                     {voiceMode ? <Mic size={16} /> : <MicOff size={16} />}
                                 </button>
                                 <button
@@ -1128,7 +1136,7 @@ export const InterviewPage = () => {
                                 >
                                     <Radio size={16} className={handsFreeMode && vadUserSpeaking ? 'animate-pulse' : ''} />
                                 </button>
-                                <button aria-label="Toggle code editor" onClick={() => setShowEditor(!showEditor)} className={`p-2.5 rounded transition-all ${showEditor ? 'bg-white/10 text-white' : 'text-white/30 hover:text-white hover:bg-white/5'}`} title="Code Editor">
+                                <button aria-label="Toggle code editor" aria-pressed={showEditor} onClick={() => setShowEditor(!showEditor)} className={`p-2.5 rounded transition-all ${showEditor ? 'bg-white/10 text-white' : 'text-white/30 hover:text-white hover:bg-white/5'}`} title="Code Editor">
                                     <Code size={16} />
                                 </button>
                             </div>
@@ -1136,10 +1144,10 @@ export const InterviewPage = () => {
                             {/* AI Cam OR Code Editor - they swap places */}
                             {showEditor ? (
                                 /* Code Editor replaces AI Cam */
-                                <div className="flex-1 bg-black/50 border border-white/10 rounded-lg overflow-hidden flex flex-col min-h-80 md:min-h-0 order-1 md:order-none">
+                                <div className="flex-1 bg-black/50 border border-white/10 rounded-lg overflow-hidden flex flex-col min-h-0 interview-editor">
                                     <div className="h-10 shrink-0 flex items-center justify-between px-3 border-b border-white/5">
                                         <span className="text-[10px] uppercase tracking-wider text-white/40">Code Editor</span>
-                                        <button aria-label="Close code editor" onClick={() => setShowEditor(false)} className="text-white/30 hover:text-white/60"><X size={12} /></button>
+                                        <button aria-label="Close code editor" onClick={() => setShowEditor(false)} className="text-white/30 hover:text-white/60 max-md:grid max-md:size-10 max-md:place-items-center"><X size={12} /></button>
                                     </div>
                                     <div className="flex-1 overflow-hidden">
                                         <CodeEditor onSubmit={handleCodeSubmit} isSubmitting={isCodeSubmitting} executionResult={codeExecution} />
@@ -1147,7 +1155,7 @@ export const InterviewPage = () => {
                                 </div>
                             ) : (
                                 /* AI Cam - default view */
-                                <div className="flex-1 relative flex min-h-56 md:min-h-0 order-1 md:order-none">
+                                <div className="flex-1 relative flex min-h-0 interview-avatar">
                                     <AIInterviewerAvatar
                                         isSpeaking={isSpeaking}
                                         isListening={isRecording}
@@ -1158,7 +1166,7 @@ export const InterviewPage = () => {
                                     {isSpeaking && (
                                         <button
                                             onClick={stopSpeaking}
-                                            className="absolute top-4 right-4 z-20 px-3 py-1.5 bg-black/60 hover:bg-black/80 text-white/85 hover:text-white border border-white/10 hover:border-white/20 rounded-lg text-xs backdrop-blur-sm shadow-xl flex items-center gap-1.5 transition-all glow-hover"
+                                            className="absolute top-4 right-4 z-20 px-3 py-1.5 bg-black/60 hover:bg-black/80 text-white/85 hover:text-white border border-white/10 hover:border-white/20 rounded-lg text-xs backdrop-blur-sm shadow-xl hidden md:flex items-center gap-1.5 transition-all glow-hover"
                                             title="Skip voice response (Esc)"
                                         >
                                             <Square size={10} className="fill-white" />
@@ -1171,10 +1179,10 @@ export const InterviewPage = () => {
                     </div>
 
                     {/* Controls Bar - Fixed at Bottom */}
-                    <div className="h-16 shrink-0 flex items-center justify-center gap-4 border-t border-white/5 bg-black/20 backdrop-blur-md">
+                    <div className="h-16 shrink-0 flex items-center justify-center gap-4 border-t border-white/5 bg-black/20 backdrop-blur-md interview-controls">
                         {voiceMode ? (
                             <div className="flex items-center gap-6">
-                                <div className="relative">
+                                <div className="relative max-md:flex max-md:items-center max-md:gap-2">
                                     <button
                                         onClick={() => {
                                             if (isRecording) {
@@ -1183,7 +1191,8 @@ export const InterviewPage = () => {
                                                 handleStartRecording();
                                             }
                                         }}
-                                        className={`w-14 h-14 rounded-full flex flex-col items-center justify-center transition-all relative ${
+                                        aria-label={isRecording ? 'Stop recording and send answer' : 'Start recording'}
+                                        className={`w-14 h-14 max-md:size-11 max-md:shrink-0 rounded-full flex flex-col items-center justify-center transition-all relative ${
                                             isRecording
                                                 ? 'bg-red-500/20 text-red-400 border border-red-500/40'
                                                 : 'bg-white/5 text-white/80 hover:bg-white/10 border border-white/10 hover:border-white/20'
@@ -1196,24 +1205,26 @@ export const InterviewPage = () => {
                                             <span className="absolute inset-0 rounded-full border-2 border-red-500/50 animate-ping opacity-75" />
                                         )}
                                     </button>
-                                    <span className="absolute left-1/2 -translate-x-1/2 -bottom-6 text-[9px] text-white/40 whitespace-nowrap select-none">
+                                    <span className="absolute left-1/2 -translate-x-1/2 -bottom-6 text-[9px] text-white/40 whitespace-nowrap select-none max-md:hidden">
                                         {isRecording ? 'Click to Send' : 'Hold Space to Talk'}
                                     </span>
+                                    <span className="text-xs text-white/60 md:hidden">{isRecording ? 'Tap to send' : 'Tap to speak'}</span>
                                 </div>
                             </div>
                         ) : (
                             <div className="flex items-center gap-2 text-xs text-white/40">
                                 <MicOff size={16} />
-                                <span>Text mode active - use chat to respond</span>
+                                <span className="max-md:hidden">Text mode active - use chat to respond</span>
+                                <span className="md:hidden">Text mode</span>
                             </div>
                         )}
 
-                        <div className="w-px h-8 bg-white/10 mx-2" />
+                        <div className="w-px h-8 bg-white/10 mx-2 max-md:hidden" />
 
                         {isSpeaking && (
                             <button
                                 onClick={stopSpeaking}
-                                className="px-4 py-2 text-xs bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 hover:border-white/20 rounded-full flex items-center gap-1.5 transition-all"
+                                className="px-4 py-2 text-xs bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 hover:border-white/20 rounded-full flex items-center gap-1.5 transition-all max-md:min-h-11 max-md:px-2.5"
                                 title="Skip voice response (Esc)"
                             >
                                 <Square size={10} className="fill-white" />
@@ -1223,14 +1234,14 @@ export const InterviewPage = () => {
 
                         <button
                             onClick={toggleVoiceMode}
-                            className={`px-4 py-2 text-xs border rounded-full transition-all ${voiceMode ? 'text-white/60 border-white/10 hover:bg-white/10' : 'bg-white/10 text-white border-white/20'}`}
+                            className={`px-4 py-2 text-xs border rounded-full transition-all max-md:min-h-11 max-md:shrink-0 max-md:px-3 ${voiceMode ? 'text-white/60 border-white/10 hover:bg-white/10' : 'bg-white/10 text-white border-white/20'}`}
                         >
                             {voiceMode ? 'Switch to Text' : 'Switch to Voice'}
                         </button>
 
                         <button
                             onClick={handleEndInterviewClick}
-                            className="px-4 py-2 text-xs text-white/60 hover:text-white border border-white/10 rounded-full hover:bg-white/10 transition-all"
+                            className="px-4 py-2 text-xs text-white/60 hover:text-white border border-white/10 rounded-full hover:bg-white/10 transition-all max-md:hidden"
                         >
                             End Interview
                         </button>

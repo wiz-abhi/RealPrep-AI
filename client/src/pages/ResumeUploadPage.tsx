@@ -52,7 +52,7 @@ export const ResumeUploadPage = () => {
         <div className="flex min-h-screen bg-black">
             <Sidebar />
 
-            <main className="flex-1 ml-16 lg:ml-56 flex items-center justify-center p-8 pt-24">
+            <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 flex items-center justify-center p-4 pt-20 md:p-8 md:pt-24">
                 <GlassCard className="w-full max-w-lg text-center p-8">
                     <div className="mb-6">
                         <h2 className="text-2xl font-light text-white">Upload Resume</h2>
@@ -61,7 +61,7 @@ export const ResumeUploadPage = () => {
 
                     <div
                         className={`
-                            border border-dashed rounded p-12 transition-all duration-300
+                            border border-dashed rounded p-6 md:p-12 transition-all duration-300
                             flex flex-col items-center justify-center gap-4 cursor-pointer relative
                             ${dragActive ? 'border-white/40 bg-white/5' : 'border-white/10 hover:border-white/20 hover:bg-white/5'}
                         `}
@@ -81,13 +81,13 @@ export const ResumeUploadPage = () => {
                             📄
                         </div>
                         <div>
-                            <p className="text-sm text-white/70">Click or drag file here</p>
+                            <p className="text-sm text-white/70"><span className="md:hidden">Choose a resume file</span><span className="hidden md:inline">Click or drag file here</span></p>
                             <p className="text-xs text-white/30 mt-1">PDF, DOCX, TXT, or MD</p>
                         </div>
                     </div>
 
                     {/* Save Resume Toggle */}
-                    <div className="mt-6 flex items-center justify-between p-4 rounded border border-white/5 bg-white/5">
+                    <div className="mt-6 flex items-center justify-between max-md:gap-3 p-4 rounded border border-white/5 bg-white/5">
                         <div className="text-left">
                             <p className="text-sm text-white/70">Save resume to profile</p>
                             <p className="text-[10px] text-white/30 mt-0.5">
@@ -97,7 +97,7 @@ export const ResumeUploadPage = () => {
                         <button
                             onClick={() => setSaveResume(!saveResume)}
                             className={`
-                                relative w-12 h-6 rounded-full transition-all duration-200
+                                relative w-12 h-6 max-md:shrink-0 rounded-full transition-all duration-200
                                 ${saveResume ? 'bg-white/20' : 'bg-white/5'}
                             `}
                         >

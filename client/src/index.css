@@ -128,6 +128,112 @@ body {
   }
 }
 
+@media (width < 48rem) {
+  .btn-primary, .btn-secondary {
+    min-height: 44px;
+  }
+
+  input:not([type]), input[type="text"], input[type="email"], input[type="password"],
+  input[type="number"], input[type="search"], textarea:not(.code-editor-textarea textarea), select {
+    font-size: 1rem;
+  }
+
+  .code-editor-textarea {
+    --code-editor-font-size: 1rem;
+  }
+
+  .interview-header {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .interview-workspace {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 9rem auto minmax(9rem, 1fr);
+    gap: 0.5rem;
+  }
+
+  .interview-workspace--coding {
+    grid-template-rows: auto minmax(19rem, 1fr) auto;
+  }
+
+  .interview-avatar {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .interview-self-view {
+    grid-area: 1 / 2;
+    min-width: 0;
+  }
+
+  .interview-workspace--coding .interview-self-view {
+    display: none;
+  }
+
+  .interview-toolbar {
+    grid-area: 2 / 1 / auto / -1;
+    padding: 0.25rem;
+    border: 1px solid var(--border-glass);
+    border-radius: 0.5rem;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .interview-toolbar button {
+    padding: 0.875rem;
+  }
+
+  .interview-workspace--coding .interview-toolbar {
+    grid-row: 1;
+  }
+
+  .interview-editor {
+    grid-area: 2 / 1 / auto / -1;
+    min-width: 0;
+  }
+
+  .interview-transcript {
+    grid-area: 3 / 1 / auto / -1;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .interview-workspace--coding .interview-transcript {
+    height: 13rem;
+  }
+
+  .interview-controls {
+    height: auto;
+    min-height: 4rem;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem max(0.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (width < 48rem) and (height < 32rem) {
+  .interview-workspace--text {
+    grid-template-rows: auto minmax(9rem, 1fr);
+  }
+
+  .interview-workspace--text .interview-avatar,
+  .interview-workspace--text .interview-self-view {
+    display: none;
+  }
+
+  .interview-workspace--text .interview-toolbar {
+    grid-row: 1;
+  }
+
+  .interview-workspace--text .interview-transcript {
+    grid-row: 2;
+  }
+}
+
 @keyframes typing {
   0%, 100% {
     transform: translateY(0px);

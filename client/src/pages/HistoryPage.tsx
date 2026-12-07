@@ -59,7 +59,7 @@ export const HistoryPage = () => {
         return (
             <div className="flex min-h-screen bg-black">
                 <Sidebar />
-                <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24 flex items-center justify-center">
+                <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24 flex items-center justify-center">
                     <PageLoader text="Loading history..." />
                 </main>
             </div>
@@ -70,20 +70,20 @@ export const HistoryPage = () => {
         <div className="flex min-h-screen bg-black text-white">
             <Sidebar />
 
-            <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24">
+            <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24">
                 <div className="max-w-5xl mx-auto space-y-6">
                     {/* Header */}
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:gap-0 justify-between">
                         <div>
                             <h1 className="text-2xl font-light">Interview History</h1>
                             <p className="text-white/40 text-sm mt-1">View past sessions and reports</p>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             {sessions.length > 0 && (
                                 <button
                                     onClick={handleClearHistory}
                                     disabled={clearing}
-                                    className="flex items-center gap-2 px-3 py-2 text-xs text-white/40 hover:text-white border border-white/10 rounded hover:bg-white/5 transition-all disabled:opacity-50"
+                                    className="flex items-center gap-2 px-3 py-2 max-md:min-h-11 text-xs text-white/40 hover:text-white border border-white/10 rounded hover:bg-white/5 transition-all disabled:opacity-50"
                                 >
                                     <Trash2 size={14} />
                                     {clearing ? 'Clearing...' : 'Clear History'}
@@ -96,7 +96,7 @@ export const HistoryPage = () => {
                     </div>
 
                     {/* Filters */}
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         {['all', 'completed', 'active'].map((f) => (
                             <button
                                 key={f}
@@ -134,9 +134,9 @@ export const HistoryPage = () => {
                                     className="p-5"
                                     onClick={() => session.status === 'completed' && navigate(`/report/${session.id}`)}
                                 >
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-col items-stretch gap-3 md:flex-row md:items-center md:gap-0 justify-between">
                                         <div>
-                                            <div className="flex items-center gap-3 mb-1">
+                                            <div className="flex flex-wrap items-center gap-3 mb-1">
                                                 <h3 className="text-sm font-medium text-white/90">
                                                     {session.type} Interview
                                                 </h3>
@@ -156,7 +156,7 @@ export const HistoryPage = () => {
                                             </p>
                                         </div>
 
-                                        <div className="flex items-center gap-6">
+                                        <div className="flex items-center justify-between gap-3 md:gap-6">
                                             {session.status === 'completed' && (
                                                 <div className="text-right">
                                                     <div className="text-lg font-light text-white/80">
@@ -188,7 +188,7 @@ export const HistoryPage = () => {
 
                     {/* Stats */}
                     {sessions.length > 0 && (
-                        <div className="grid grid-cols-3 gap-4 pt-6">
+                        <div className="grid grid-cols-3 gap-2 md:gap-4 pt-6 max-md:[&>div]:px-1">
                             <GlassCard hover className="p-5 text-center">
                                 <div className="text-2xl font-light text-white/90">{sessions.length}</div>
                                 <p className="text-[10px] uppercase tracking-widest text-white/30 mt-2">Total</p>

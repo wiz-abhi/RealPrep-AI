@@ -58,7 +58,7 @@ export const FeaturesPage = () => {
     ];
 
     return (
-        <div className="min-h-screen bg-black text-white pt-32 px-6">
+        <div className="min-h-screen bg-black text-white pt-24 px-4 md:pt-32 md:px-6">
             {/* Hero */}
             <section className="max-w-5xl mx-auto text-center mb-20">
                 <p className="text-sm uppercase tracking-[0.3em] text-white/40 mb-4">

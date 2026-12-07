@@ -151,11 +151,11 @@ export const AdminPage = () => {
 
     return (
         <div className="min-h-screen bg-black text-white">
-            <div className="max-w-7xl mx-auto px-6 py-8">
+            <div className="max-w-7xl mx-auto px-4 pt-20 pb-8 md:px-6 md:py-8">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-8">
                     <div className="flex items-center gap-4">
-                        <button onClick={() => navigate('/dashboard')} className="p-2 rounded-lg hover:bg-white/5 transition-colors">
+                        <button aria-label="Back to Dashboard" onClick={() => navigate('/dashboard')} className="p-2 max-md:grid max-md:size-11 max-md:place-items-center rounded-lg hover:bg-white/5 transition-colors">
                             <ArrowLeft size={20} className="text-white/60" />
                         </button>
                         <div>
@@ -209,7 +209,7 @@ export const AdminPage = () => {
 
                 {/* Users Table */}
                 <div className="bg-zinc-900/50 border border-white/10 rounded-xl overflow-hidden">
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto" role="region" aria-label="User accounts" tabIndex={0}>
                         <table className="w-full">
                             <thead>
                                 <tr className="border-b border-white/10">

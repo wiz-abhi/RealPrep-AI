@@ -212,7 +212,7 @@ export const AIInterviewerAvatar: React.FC<AIInterviewerAvatarProps> = ({
             {/* Avatar circle */}
             <div className="relative z-10 flex flex-col items-center">
                 <div
-                    className={`w-24 h-24 rounded-full overflow-hidden border-2 mb-3 flex items-center justify-center relative transition-all duration-300 ${
+                    className={`w-24 h-24 rounded-full overflow-hidden border-2 mb-3 flex items-center justify-center relative transition-all duration-300 max-md:size-12 max-md:mb-1.5 ${
                         isSpeaking ? 'border-emerald-500/60 shadow-lg shadow-emerald-500/20' :
                         isProcessing ? 'border-yellow-400/40 shadow-lg shadow-yellow-400/10' :
                         isListening ? 'border-blue-400/40' :
@@ -229,14 +229,14 @@ export const AIInterviewerAvatar: React.FC<AIInterviewerAvatarProps> = ({
 
                     {/* Initials or Bot icon */}
                     <div className="relative z-10 flex flex-col items-center justify-center">
-                        <span className="text-2xl font-light text-white/90 tracking-wider">{initials}</span>
+                        <span className="text-2xl font-light text-white/90 tracking-wider max-md:text-base">{initials}</span>
                     </div>
                 </div>
 
                 {/* Name & Role */}
-                <div className="text-center mb-3">
+                <div className="text-center mb-3 max-md:mb-1.5 max-md:px-1">
                     <p className="text-sm font-medium text-white/80">{name}</p>
-                    <p className="text-[10px] text-white/35 uppercase tracking-wider">{role}</p>
+                    <p className="text-[10px] text-white/35 uppercase tracking-wider max-md:tracking-normal">{role}</p>
                 </div>
 
                 {/* Status badge */}
@@ -257,7 +257,7 @@ export const AIInterviewerAvatar: React.FC<AIInterviewerAvatarProps> = ({
                     ref={canvasRef}
                     width={280}
                     height={40}
-                    className="relative z-10 mt-4 opacity-80"
+                    className="relative z-10 mt-4 opacity-80 max-md:mt-1 max-md:h-3 max-md:max-w-full"
                 />
             )}
 
@@ -269,7 +269,7 @@ export const AIInterviewerAvatar: React.FC<AIInterviewerAvatarProps> = ({
             )}
 
             {/* Bottom label */}
-            <div className="absolute bottom-3 left-3 bg-black/70 px-2 py-1 rounded text-xs text-white/60">
+            <div className="absolute bottom-3 left-3 bg-black/70 px-2 py-1 rounded text-xs text-white/60 max-md:hidden">
                 AI Interviewer
             </div>
         </div>

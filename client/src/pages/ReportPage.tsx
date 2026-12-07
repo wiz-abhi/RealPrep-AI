@@ -74,7 +74,7 @@ export const ReportPage = () => {
         return (
             <div className="flex min-h-screen bg-black">
                 <Sidebar />
-                <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24 flex items-center justify-center">
+                <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24 flex items-center justify-center">
                     <PageLoader text="Loading report..." />
                 </main>
             </div>
@@ -85,7 +85,7 @@ export const ReportPage = () => {
         return (
             <div className="flex min-h-screen bg-black">
                 <Sidebar />
-                <main className="flex-1 p-8 pt-24 flex items-center justify-center">
+                <main className="flex-1 max-md:min-w-0 p-4 pt-20 md:p-8 md:pt-24 flex items-center justify-center">
                     <GlassCard className="p-8 text-center max-w-md">
                         <div className="text-4xl mb-4 opacity-30">⚠️</div>
                         <h2 className="text-lg font-light mb-2 text-white/80">Report Not Available</h2>
@@ -106,10 +106,10 @@ export const ReportPage = () => {
                 <Sidebar />
             </div>
 
-            <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24 print:ml-0 print:p-4 print:pt-4">
+            <main className="flex-1 max-xl:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24 print:ml-0 print:p-4 print:pt-4">
                 <div className="max-w-4xl mx-auto space-y-6">
                     {/* Header */}
-                    <div className="flex items-center justify-between">
+                    <div className="flex max-md:flex-wrap items-center justify-between gap-3 md:gap-0">
                         <h1 className="text-2xl font-light">Interview Report</h1>
                         <button onClick={() => navigate('/dashboard')} className="btn-secondary text-sm print:hidden">
                             Back to Dashboard
@@ -181,7 +181,7 @@ export const ReportPage = () => {
                                 {/* Radar Chart */}
                                 <GlassCard className="p-6 flex flex-col justify-center items-center">
                                     <h3 className="text-xs font-medium text-white/50 uppercase tracking-wider mb-4">Skills Dimension</h3>
-                                    <svg width="240" height="240" className="overflow-visible">
+                                    <svg width="240" height="240" viewBox="0 0 240 240" className="overflow-visible max-md:h-auto max-md:max-w-full">
                                         {/* Grid Circles/Polygons */}
                                         {gridPoints.map((points, idx) => (
                                             <polygon
@@ -277,7 +277,7 @@ export const ReportPage = () => {
 
                     {/* Improvement Plan Section */}
                     <GlassCard className="p-5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex max-md:flex-wrap items-center justify-between gap-3 md:gap-0">
                             <div className="flex items-center gap-2">
                                 <Sparkles size={16} className="text-purple-400" />
                                 <h3 className="text-sm font-medium text-white/60 uppercase tracking-wider">Personalized Improvement Plan</h3>
@@ -404,7 +404,7 @@ export const ReportPage = () => {
                                         <h4 className="text-xs font-medium text-white/50 uppercase mb-3">Action Items</h4>
                                         <div className="space-y-2">
                                             {improvementPlan.actionItems.map((item: any, i: number) => (
-                                                <div key={i} className="flex items-center gap-3 p-2 bg-white/5 rounded">
+                                                <div key={i} className="flex max-md:flex-wrap items-center gap-3 p-2 bg-white/5 rounded">
                                                     <span className={`px-2 py-0.5 text-[10px] rounded ${item.priority === 'high' ? 'bg-red-500/20 text-red-400' :
                                                         item.priority === 'medium' ? 'bg-yellow-500/20 text-yellow-400' :
                                                             'bg-green-500/20 text-green-400'
@@ -441,7 +441,7 @@ export const ReportPage = () => {
                                                        itemScore >= 60 ? 'text-yellow-400 border-yellow-500/25 bg-yellow-500/5' :
                                                        'text-red-400 border-red-500/25 bg-red-500/5';
                                     return (
-                                        <div key={i} className="border border-white/5 rounded-lg overflow-hidden bg-white/2">
+                                    <div key={i} className="border border-white/5 rounded-lg overflow-hidden bg-white/2 max-xl:wrap-anywhere">
                                             <button
                                                 onClick={() => {
                                                     setExpandedQuestions(prev => ({
@@ -499,7 +499,7 @@ export const ReportPage = () => {
                                         <span className="text-[9px] mb-1 text-white/30">
                                             {msg.sender === 'user' ? 'You' : 'AI'}
                                         </span>
-                                        <div className={`max-w-[80%] p-2.5 rounded text-xs leading-relaxed
+                                        <div className={`max-w-[80%] max-xl:wrap-anywhere p-2.5 rounded text-xs leading-relaxed
                                             ${msg.sender === 'user'
                                                 ? 'bg-white/10 text-white/80'
                                                 : 'bg-white/5 text-white/60'
@@ -523,7 +523,7 @@ export const ReportPage = () => {
                         };
 
                         return (
-                            <div className="flex gap-4 justify-center pt-4 print:hidden">
+                            <div className="flex max-md:flex-wrap gap-4 justify-center pt-4 print:hidden">
                                 {report.feedback?.improvements?.length > 0 && (
                                     <button 
                                         onClick={handlePracticeWeakAreas} 

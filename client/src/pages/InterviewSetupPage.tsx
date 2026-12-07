@@ -142,7 +142,7 @@ export const InterviewSetupPage = () => {
         <div className="flex min-h-screen bg-black text-white">
             <Sidebar />
 
-            <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24">
+            <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24">
                 <div className="max-w-3xl mx-auto space-y-6">
                     {/* Header */}
                     <div>
@@ -163,12 +163,13 @@ export const InterviewSetupPage = () => {
                         <h2 className="text-sm font-medium text-white/60 uppercase tracking-wider mb-4">
                             Interview Type
                         </h2>
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                             {interviewTypes.map((type) => (
                                 <button
                                     key={type.key}
                                     onClick={() => setInterviewType(type.key)}
-                                    className={`p-4 rounded-lg border text-left transition-all ${interviewType === type.key
+                                    aria-pressed={interviewType === type.key}
+                                    className={`p-3 md:p-4 rounded-lg border text-left transition-all ${interviewType === type.key
                                             ? 'bg-white/10 border-white/30 ring-1 ring-white/20'
                                             : 'bg-white/5 border-white/10 hover:border-white/20'
                                         }`}
@@ -270,7 +271,7 @@ export const InterviewSetupPage = () => {
                         </h2>
 
                         <div className="space-y-4">
-                            <div className="flex gap-6">
+                            <div className="flex max-md:flex-wrap gap-3 md:gap-6">
                                 <label className="flex items-center gap-2 cursor-pointer text-sm">
                                     <input
                                         type="radio"
@@ -305,7 +306,7 @@ export const InterviewSetupPage = () => {
                                     {referenceFile ? (
                                         <div>
                                             <div className="text-2xl mb-2 opacity-50">📄</div>
-                                            <p className="text-sm text-white/80">{referenceFile.name}</p>
+                                            <p className="text-sm text-white/80 max-md:wrap-anywhere">{referenceFile.name}</p>
                                             <p className="text-xs text-white/30 mt-1">Click to change</p>
                                         </div>
                                     ) : (
@@ -321,7 +322,7 @@ export const InterviewSetupPage = () => {
                     </GlassCard>
 
                     {/* Actions */}
-                    <div className="flex gap-4">
+                    <div className="flex max-md:flex-wrap gap-3 md:gap-4">
                         <button
                             onClick={() => navigate('/resumes')}
                             className="btn-secondary text-sm"

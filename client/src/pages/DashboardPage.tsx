@@ -71,17 +71,17 @@ export const DashboardPage = () => {
         <div className="flex min-h-screen bg-black">
             <Sidebar />
 
-            <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24">
+            <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24">
                 <div className="max-w-5xl mx-auto space-y-8">
                     {/* Header */}
                     <div className="flex flex-col md:flex-row gap-6 items-start md:items-center justify-between">
                         <div>
-                            <h1 className="text-2xl font-light text-white">
+                            <h1 className="text-2xl font-light text-white max-md:wrap-anywhere">
                                 Welcome back, <span className="font-normal">{user?.name}</span>
                             </h1>
                             <p className="text-white/40 mt-1 text-sm">Ready for your next practice session?</p>
                         </div>
-                        <div className="flex gap-3">
+                        <div className="flex flex-wrap gap-3">
                             <button
                                 onClick={() => navigate('/resumes')}
                                 className="btn-secondary text-sm"
@@ -98,7 +98,7 @@ export const DashboardPage = () => {
                     </div>
 
                     {/* Stats */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
                         <GlassCard hover className="cursor-pointer" onClick={() => navigate('/recharge')}>
                             <p className="text-[10px] uppercase tracking-widest text-white/30 mb-2">Available Credits</p>
                             <div className="flex items-baseline gap-2">

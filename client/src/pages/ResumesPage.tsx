@@ -56,7 +56,7 @@ export const ResumesPage = () => {
         return (
             <div className="flex min-h-screen bg-black">
                 <Sidebar />
-                <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24 flex items-center justify-center">
+                <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24 flex items-center justify-center">
                     <PageLoader text="Loading resumes..." />
                 </main>
             </div>
@@ -67,10 +67,10 @@ export const ResumesPage = () => {
         <div className="flex min-h-screen bg-black">
             <Sidebar />
 
-            <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24">
+            <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24">
                 <div className="max-w-4xl mx-auto space-y-8">
                     {/* Header */}
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-3 md:gap-0">
                         <div>
                             <h1 className="text-2xl font-light text-white">Your Resumes</h1>
                             <p className="text-white/40 mt-1 text-sm">Select a resume to start practicing</p>
@@ -108,13 +108,14 @@ export const ResumesPage = () => {
                                     onClick={() => handleSelectResume(resume.id)}
                                 >
                                     <button
+                                        aria-label="Delete resume"
                                         onClick={(e) => handleDeleteResume(e, resume.id)}
-                                        className="absolute top-4 right-4 p-2 text-white/20 hover:text-white/60 rounded transition-all opacity-0 group-hover:opacity-100"
+                                        className="absolute top-4 right-4 p-2 text-white/20 hover:text-white/60 rounded transition-all md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 max-md:right-2 max-md:top-2 max-md:size-11 max-md:text-white/60"
                                     >
                                         ✕
                                     </button>
 
-                                    <div className="flex items-start gap-4 mb-4">
+                                    <div className="flex items-start gap-4 mb-4 max-md:gap-3 max-md:pr-9">
                                         <div className="w-10 h-10 rounded border border-white/10 flex items-center justify-center text-sm">
                                             📄
                                         </div>

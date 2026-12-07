@@ -51,7 +51,7 @@ export const PricingPage = () => {
     ];
 
     return (
-        <div className="min-h-screen bg-black text-white pt-32 px-6 pb-20">
+        <div className="min-h-screen bg-black text-white pt-24 px-4 md:pt-32 md:px-6 pb-20">
             <div className="max-w-6xl mx-auto">
                 {/* Header */}
                 <div className="text-center mb-12">

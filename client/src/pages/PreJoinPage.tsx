@@ -131,8 +131,8 @@ export const PreJoinPage = () => {
 
     return (
         <div className="flex min-h-screen bg-black text-white">
-            <main className="flex-1 flex items-center justify-center p-8 pt-20">
-                <div className="max-w-5xl w-full grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+            <main className="flex-1 max-md:min-w-0 flex items-center justify-center p-4 md:p-8 pt-20">
+                <div className="max-w-5xl w-full grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 items-center">
 
                     {/* Left: Camera */}
                     <div className="space-y-4">
@@ -232,7 +232,8 @@ export const PreJoinPage = () => {
                             <p className="text-[10px] uppercase tracking-wider text-white/30 mb-2">How it works</p>
                             <ul className="space-y-1.5 text-xs text-white/50">
                                 <li>🎙 <strong className="text-white/70">Hands-free</strong> — toggle the radio icon and just talk; interrupt the AI anytime</li>
-                                <li>⌨️ <strong className="text-white/70">Push-to-talk</strong> — hold Spacebar as a fallback</li>
+                                <li className="max-md:hidden">⌨️ <strong className="text-white/70">Push-to-talk</strong> — hold Spacebar as a fallback</li>
+                                <li className="md:hidden">🎙 <strong className="text-white/70">Microphone</strong> — tap to speak, then tap again to send</li>
                                 <li>🔁 <strong className="text-white/70">Repeat</strong> — replay the last question from the header</li>
                                 <li>⏸ <strong className="text-white/70">Pause</strong> — freezes the timer if you need a break</li>
                             </ul>

@@ -95,7 +95,7 @@ export const ResumeAnalysisPage = () => {
     };
 
     return (
-        <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 min-h-screen pt-32 px-6 pb-20">
+        <div className="max-w-5xl mx-auto grid grid-cols-1 max-md:auto-rows-max md:grid-cols-2 gap-6 min-h-screen pt-24 px-4 md:pt-32 md:px-6 pb-20">
             {/* Left: Insights */}
             <GlassCard className="flex flex-col gap-6 p-6">
                 <h2 className="text-lg font-light flex items-center gap-2">
@@ -154,7 +154,7 @@ export const ResumeAnalysisPage = () => {
             <GlassCard className="relative p-0 overflow-hidden flex items-center justify-center bg-white/5">
                 <ScannerOverlay active={analyzing} />
 
-                <div className="text-center space-y-4 opacity-40">
+                <div className="text-center space-y-4 opacity-40 max-md:min-w-0 max-md:wrap-anywhere">
                     <div className="w-16 h-20 border border-dashed border-white/20 rounded mx-auto flex items-center justify-center text-2xl">
                         📄
                     </div>

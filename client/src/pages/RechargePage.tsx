@@ -162,7 +162,7 @@ export const RechargePage = () => {
         <div className="flex min-h-screen bg-black text-white">
             <Sidebar />
 
-            <main className="flex-1 ml-16 lg:ml-56 p-8 pt-24">
+            <main className="flex-1 max-md:min-w-0 md:ml-16 lg:ml-56 p-4 pt-20 md:p-8 md:pt-24">
                 <div className="max-w-4xl mx-auto space-y-10">
                     {/* Header */}
                     <div className="text-center">
