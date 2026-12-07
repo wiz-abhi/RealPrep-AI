@@ -2,7 +2,9 @@
 
 An advanced, AI-powered mock-interview platform with **real-time streaming voice** and **hands-free conversation**. Candidates practice realistic interviews with an AI interviewer that streams its responses as natural speech, runs their code for real, and adapts to how they're doing.
 
-> **v2.0** is a major rebuild: the LLM and speech stack moved from Google Gemini to **Sarvam AI**, the conversation loop became fully streaming (SSE + sentence-pipelined TTS + in-browser VAD + barge-in), and the platform was hardened for production (auth on every route, server-authoritative timing, tests, CI, password reset).
+> **v2.0** adds streaming interviews with in-browser voice activity detection and barge-in. Sarvam AI is the default for the LLM and speech. Azure OpenAI and Azure Speech can be configured independently.
+>
+> **Camera preview.** RealPrep AI v2.0 removed Hume AI facial-expression analysis. The interview webcam displays a local self-view.
 
 ---
 

@@ -20,8 +20,8 @@ export const LandingPage = () => {
                 </div>
 
                 <p className="text-lg text-white/50 max-w-2xl mx-auto leading-relaxed font-light">
-                    Practice with AI agents that analyze your voice, expression, and code in real-time.
-                    Get detailed feedback and land your dream role.
+                    Practice with an AI interviewer that responds in real time and runs your code during technical rounds.
+                    Get feedback on each answer so you know what to work on next.
                 </p>
 
                 <div className="flex items-center justify-center gap-4 pt-4">
@@ -46,9 +46,9 @@ export const LandingPage = () => {
                     <div className="w-10 h-10 rounded border border-white/10 flex items-center justify-center text-lg">
                         🎙️
                     </div>
-                    <h3 className="text-lg font-medium text-white/90">Voice Analysis</h3>
+                    <h3 className="text-lg font-medium text-white/90">Live Voice Interviews</h3>
                     <p className="text-sm text-white/40 leading-relaxed">
-                        Real-time speech-to-text and personalized feedback on your answers.
+                        Speak hands-free and interrupt the interviewer when you want to jump in.
                     </p>
                 </GlassCard>
 
