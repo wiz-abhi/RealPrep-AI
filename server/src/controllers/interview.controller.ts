@@ -364,6 +364,10 @@ ${convo.slice(0, 6000)}`;
     })();
 };
 
+function isOpeningSmallTalk(feedback: any, remainingSeconds: number): boolean {
+    return feedback?.openingSmallTalk === true && feedback?.progress?.questionsAsked === 0 && remainingSeconds > 120;
+}
+
 // Shared: build the extra system context (time + phase + summary).
 export const buildTurnContext = (
     feedback: any,
@@ -379,8 +383,8 @@ export const buildTurnContext = (
 
     ctx += buildPhaseContext(feedback);
 
-    if (feedback?.openingSmallTalk === true && feedback?.progress?.questionsAsked === 0 && remainingSeconds > 120) {
-        ctx += `\n\nOPENING TURN: You’ve already introduced yourself and asked how the candidate’s day is going. Briefly acknowledge their actual answer, then ask them to tell you a little about themselves. Keep it to one short acknowledgment and one question. If they already introduced themselves or explicitly asked to skip the introduction, acknowledge that and continue with their requested focus. Don’t reintroduce yourself.`;
+    if (isOpeningSmallTalk(feedback, remainingSeconds)) {
+        ctx += `\n\nOPENING TURN: You’ve already introduced yourself and asked how the candidate’s day is going. Use [ADVANCE] for this icebreaker, including short answers or a reciprocal “how about you?”. Briefly acknowledge their actual answer, then ask them to tell you a little about themselves. Keep it to one short acknowledgment and one question. If they already introduced themselves or explicitly asked to skip the introduction, acknowledge that and continue with their requested focus. Don’t reintroduce yourself.`;
     }
 
     if (totalDurationSeconds > 0) {
@@ -860,7 +864,7 @@ export const chat = async (req: Request, res: Response) => {
         );
         let advanced = false;
         let reply = '';
-        for await (const event of readInterviewTurn([rawReply], pendingQuestion, remainingSeconds <= 120)) {
+        for await (const event of readInterviewTurn([rawReply], pendingQuestion, remainingSeconds <= 120, isOpeningSmallTalk(feedback, remainingSeconds))) {
             if ('action' in event) advanced = event.action === 'ADVANCE';
             else reply += event.text;
         }
@@ -965,7 +969,7 @@ export const chatStream = async (req: Request, res: Response) => {
                 trimmedMessage,
                 abortController.signal
             );
-            for await (const event of readInterviewTurn(chunks, pendingQuestion, remainingSeconds <= 120)) {
+            for await (const event of readInterviewTurn(chunks, pendingQuestion, remainingSeconds <= 120, isOpeningSmallTalk(feedback, remainingSeconds))) {
                 if ('action' in event) {
                     advanced = event.action === 'ADVANCE';
                 } else {

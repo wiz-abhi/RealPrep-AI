@@ -22,7 +22,8 @@ Use short, natural sentences. Avoid canned praise, repeated introductions, fille
 export async function* readInterviewTurn(
     chunks: AsyncIterable<string> | Iterable<string>,
     pendingQuestion: string,
-    closing: boolean
+    closing: boolean,
+    openingSmallTalk = false
 ): AsyncGenerator<InterviewTurnEvent> {
     let prefix = '';
     let action: TurnAction | undefined;
@@ -36,8 +37,8 @@ export async function* readInterviewTurn(
                 break;
             }
             action = closing ? 'ADVANCE' : match[1] as TurnAction;
+            if (action === 'REDIRECT' || (openingSmallTalk && action !== 'ADVANCE')) break;
             yield { action };
-            if (action === 'REDIRECT') break;
             const reply = prefix.slice(match[0].length).trimStart();
             if (reply) {
                 hasReply = true;
@@ -53,6 +54,10 @@ export async function* readInterviewTurn(
     if (closing) {
         yield { action: 'ADVANCE' };
         yield { text: 'Thanks for taking the time to practice today.' };
+    } else if (openingSmallTalk) {
+        // The welcome is a courtesy. A misclassified reply must not replay it.
+        yield { action: 'ADVANCE' };
+        yield { text: 'Thanks for sharing. To get started, could you tell me a little about yourself?' };
     } else {
         yield { action: 'HOLD' };
         yield { text: pendingQuestion

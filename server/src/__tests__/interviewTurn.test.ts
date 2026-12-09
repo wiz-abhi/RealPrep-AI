@@ -3,10 +3,10 @@ import { questionDiscipline, readInterviewTurn } from '../services/interviewTurn
 
 const question = 'How would you detect a cycle in an undirected graph?';
 
-async function read(chunks: string[], currentQuestion = question, closing = false) {
+async function read(chunks: string[], currentQuestion = question, closing = false, openingSmallTalk = false) {
     let action;
     let text = '';
-    for await (const event of readInterviewTurn(chunks, currentQuestion, closing)) {
+    for await (const event of readInterviewTurn(chunks, currentQuestion, closing, openingSmallTalk)) {
         if ('action' in event) action = event.action;
         else text += event.text;
     }
@@ -33,6 +33,21 @@ describe('Interview question progression', () => {
         });
         expect(questionDiscipline(question)).toContain('even an incorrect one');
         expect(questionDiscipline(question)).toContain('explicitly skipped it');
+    });
+
+    it.each([['[REDIRECT]\n'], ['[HOLD]\nHow is your day?'], ['Glad to hear it.']])(
+        'moves past the welcome if the model holds, redirects, or omits the marker',
+        async (...chunks) => {
+            expect(await read(chunks, 'Hi, Abhishek. How’s your day going so far?', false, true)).toEqual({
+                action: 'ADVANCE',
+                text: 'Thanks for sharing. To get started, could you tell me a little about yourself?',
+            });
+        }
+    );
+
+    it('keeps a natural opening response when the model advances', async () => {
+        const text = 'I’m doing well, thanks. Could you tell me a little about yourself?';
+        expect(await read(['[ADVANCE]\n', text], question, false, true)).toEqual({ action: 'ADVANCE', text });
     });
 
     it('keeps the question when the model omits the marker and honors the closing timer', async () => {
