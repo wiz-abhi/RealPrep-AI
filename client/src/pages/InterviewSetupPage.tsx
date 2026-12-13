@@ -16,6 +16,7 @@ export const InterviewSetupPage = () => {
     const [referenceFile, setReferenceFile] = useState<File | null>(null);
     const [referenceType, setReferenceType] = useState<'SamplePaper' | 'JobDescription'>('JobDescription');
     const [durationMinutes, setDurationMinutes] = useState(30);
+    const [voiceCoaching, setVoiceCoaching] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState('');
 
@@ -79,7 +80,8 @@ export const InterviewSetupPage = () => {
                     resumeId,
                     instructionPrompt: instructionPrompt || 'Conduct a comprehensive technical interview focusing on my skills and experience.',
                     interviewType,
-                    durationMinutes
+                    durationMinutes,
+                    ...(voiceCoaching ? { voiceCoaching: true } : {}),
                 })
             });
 
@@ -263,6 +265,30 @@ export const InterviewSetupPage = () => {
                             )}
                         </div>
                     </GlassCard>
+
+                    {import.meta.env.VITE_VOICE_COACHING === 'on' && (
+                        <GlassCard className="p-6">
+                            <label className="flex items-center gap-3 text-sm font-medium cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={voiceCoaching}
+                                    disabled={uploading}
+                                    onChange={event => setVoiceCoaching(event.target.checked)}
+                                    aria-describedby="coaching-details"
+                                    className="size-4 accent-emerald-400"
+                                />
+                                Enable voice coaching
+                            </label>
+                            <p id="coaching-details" className="mt-2 text-xs leading-relaxed text-white/65">
+                                Get private feedback on your English delivery. With Sarvam streaming,
+                                this browser measures pace, pitch and volume. Hands-free mode also
+                                estimates pauses. Other voice modes use transcript counts only.
+                                Coaching saves measurements with your report, not audio. Your normal
+                                speech provider still handles transcription. This never changes the
+                                interviewer or your score. Turn it off and erase measurements at any time.
+                            </p>
+                        </GlassCard>
+                    )}
 
                     {/* Reference Documents */}
                     <GlassCard className="p-6">

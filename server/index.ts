@@ -53,6 +53,15 @@ app.use(cors({
     origin: allowedOrigins,
     credentials: true
 }));
+// Bound the metrics route before the generic parser for documents/audio.
+app.use('/api/interview/voice-coaching',
+    express.json({ limit: '96kb', inflate: false }),
+    // Don't log or echo parser diagnostics that might contain private input.
+    ((err, _req, res, _next) => {
+        const status = err.status === 413 || err.status === 415 ? err.status : 400;
+        res.status(status).json({ error: 'Invalid voice metrics payload' });
+    }) as express.ErrorRequestHandler,
+);
 app.use(express.json({ limit: '10mb' }));
 
 // ──────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import {
     stopSttCapture,
     isSttStreamReady,
     disconnectSttStream,
+    resetCaptureObserver,
 } from './sarvamSttStream';
 
 // ── Global audio state (single active audio element across the app) ──
@@ -254,6 +255,7 @@ export const useSarvamSpeech = () => {
 
     const startRecording = useCallback(async () => {
         if (recordingRef.current) return;
+        resetCaptureObserver(); // Also discard stale metrics before any REST fallback.
         stopRequestedRef.current = false;
         setError(null);
         setTranscript('');

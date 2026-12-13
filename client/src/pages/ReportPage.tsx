@@ -5,10 +5,16 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar';
 import { GlassCard } from '../components/ui/GlassCard';
 import { Sparkles, Brain, Heart, Target, ChevronDown, ChevronUp } from 'lucide-react';
+import { VoiceCoachingReport } from '../components/VoiceCoachingReport';
 import { SimpleMarkdown } from '../components/ui/SimpleMarkdown';
 
 export const ReportPage = () => {
     const { sessionId } = useParams();
+    // Never reuse a previous report's consent or measurements on another session.
+    return <SessionReport key={sessionId} sessionId={sessionId} />;
+};
+
+const SessionReport = ({ sessionId }: { sessionId: string | undefined }) => {
     const navigate = useNavigate();
     const [report, setReport] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -273,6 +279,10 @@ export const ReportPage = () => {
                                 {report.feedback.summary}
                             </p>
                         </GlassCard>
+                    )}
+
+                    {sessionId && report.voiceCoachingEnabled === true && (
+                        <VoiceCoachingReport sessionId={sessionId} transcript={report.transcript ?? []} />
                     )}
 
                     {/* Improvement Plan Section */}

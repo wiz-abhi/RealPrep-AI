@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 
 type VADCallbacks = {
+    onFrameProbability?: (probability: number) => void;
     onSpeechStart?: () => void;
     onSpeechEnd?: () => void;
 };
@@ -54,6 +55,11 @@ export const useVAD = () => {
                 // the reliable path (Vite never intercepts external URLs).
                 baseAssetPath: 'https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.30/dist/',
                 onnxWASMBasePath: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/',
+                ...(callbacksRef.current.onFrameProbability ? {
+                    onFrameProcessed: ({ isSpeech }: { isSpeech: number }) => {
+                        callbacksRef.current.onFrameProbability?.(isSpeech);
+                    },
+                } : {}),
                 onSpeechStart: () => {
                     setIsUserSpeaking(true);
                     callbacksRef.current.onSpeechStart?.();

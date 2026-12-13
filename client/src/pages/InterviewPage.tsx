@@ -6,6 +6,9 @@ import Webcam from 'react-webcam';
 import { CodeEditor } from '../components/ui/CodeEditor';
 import { useSpeech } from '../hooks/useSpeech';
 import { useVAD } from '../hooks/useVAD';
+import { useVoiceCoaching } from '../hooks/useVoiceCoaching';
+import { VoiceBadge } from '../components/VoiceBadge';
+import type { VoiceTurn } from '../lib/voiceCoaching/controller';
 import { Mic, MicOff, Square, Code, MessageSquare, X, Send, Clock, Radio } from 'lucide-react';
 import { AIInterviewerAvatar } from '../components/ui/AIInterviewerAvatar';
 import { SimpleMarkdown } from '../components/ui/SimpleMarkdown';
@@ -69,6 +72,8 @@ export const InterviewPage = () => {
         audioRef,
         provider: speechProvider
     } = useSpeech();
+    const { active: coaching, optedIn, coach, setConsentId, prepare, revoke, deleteStatus } =
+        useVoiceCoaching(sessionId, speechProvider === 'sarvam', voiceMode && !isPaused && !sessionLoading);
 
     // Tear down realtime streaming (STT/TTS sockets) when leaving the interview.
     useEffect(() => {
@@ -119,6 +124,7 @@ export const InterviewPage = () => {
 
                 const data = await res.json();
                 const session = data.data;
+                setConsentId(session.voiceCoachingEnabled === true ? sessionId : undefined);
 
                 // Set timer values from server
                 const totalSecs = (session.durationMinutes || 30) * 60;
@@ -168,7 +174,7 @@ export const InterviewPage = () => {
         };
 
         fetchSession();
-    }, [sessionId, navigate, playResponse]);
+    }, [sessionId, navigate, playResponse, setConsentId]);
 
     // ── Elapsed-seconds timer ──
     // Ticks every second while the interview page is open
@@ -250,6 +256,7 @@ export const InterviewPage = () => {
     }, [remainingSeconds, sessionLoading]);
 
     const handleAutoEnd = async () => {
+        coach.current?.dispose();
         // Stop any ongoing speech and recording when timer expires
         stopSpeaking();
         stopRecording();
@@ -287,6 +294,8 @@ export const InterviewPage = () => {
     // — otherwise the effect would re-run and re-register on every render.
     useEffect(() => {
         setVADCallbacks({
+            onFrameProbability: coaching && handsFreeMode
+                ? probability => coach.current?.speech(probability) : undefined,
             onSpeechStart: () => {
                 // Barge-in: cut the AI off mid-sentence when the user starts talking.
                 if (isSpeakingRef.current) {
@@ -305,7 +314,7 @@ export const InterviewPage = () => {
                 }
             },
         });
-    }, [setVADCallbacks, stopSpeaking, startRecording, stopRecording]);
+    }, [setVADCallbacks, stopSpeaking, startRecording, stopRecording, coaching, handsFreeMode, coach]);
 
     // Start/stop VAD when the toggle flips (or the interview finishes loading).
     // Suspended while paused; resumeInterview() restarts it explicitly.
@@ -442,7 +451,7 @@ export const InterviewPage = () => {
         };
     }, [startRecording, stopRecording, stopSpeaking]);
 
-    const handleSendMessage = useCallback(async (text: string) => {
+    const handleSendMessage = useCallback(async (text: string, turn?: VoiceTurn) => {
         if (!text.trim() || isLoading || pausedRef.current) return;
 
         // Clean slate: cut off any audio still playing from the previous turn
@@ -555,7 +564,7 @@ export const InterviewPage = () => {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                 },
-                body: JSON.stringify({ sessionId, message: text }),
+                body: JSON.stringify({ sessionId, message: text, ...(turn ? { voiceTurnId: turn.id } : {}) }),
                 signal: request.signal,
             });
 
@@ -624,7 +633,9 @@ export const InterviewPage = () => {
                 }
             }
             if (!completed) throw new Error('Interview stream ended early');
+            turn?.accepted();
         } catch (error) {
+            turn?.discard();
             console.error('Streaming chat error:', error);
             setChatError(true);
             ttsAborted = true;
@@ -652,9 +663,9 @@ export const InterviewPage = () => {
         if (transcript && voiceMode && transcript !== lastSentTranscript.current && !isRecording) {
             if (isLoading || pausedRef.current) return;
             lastSentTranscript.current = transcript;
-            handleSendMessage(transcript);
+            handleSendMessage(transcript, prepare(transcript));
         }
-    }, [transcript, voiceMode, handleSendMessage, isRecording, isLoading]);
+    }, [transcript, voiceMode, handleSendMessage, isRecording, isLoading, prepare]);
 
     const handleTextSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -737,6 +748,7 @@ export const InterviewPage = () => {
 
     // Save transcript and generate report
     const handleSaveReport = async () => {
+        coach.current?.dispose();
         stopSpeaking(); // Ensure speech stops
         try {
             const token = localStorage.getItem('token');
@@ -753,6 +765,7 @@ export const InterviewPage = () => {
 
     // Close immediately without saving
     const handleCloseImmediately = async () => {
+        coach.current?.dispose(true);
         stopSpeaking(); // Ensure speech stops
         try {
             const token = localStorage.getItem('token');
@@ -914,22 +927,27 @@ export const InterviewPage = () => {
     );
 
     return (
-        <div className="h-dvh md:h-screen bg-black text-white flex flex-col overflow-hidden">
+        <div className={`h-dvh md:h-screen bg-black text-white flex flex-col overflow-hidden ${optedIn ? 'md:pt-[4.5rem]' : ''}`}>
             {/* Header with status indicators */}
             <header className="h-12 shrink-0 flex items-center justify-between px-6 border-b border-white/5 bg-black/50 interview-header">
-                <div className="flex items-center gap-4 max-md:min-w-0 max-md:gap-2">
-                    <span className="text-[10px] text-white/30 max-md:hidden">
+                <div className="flex min-w-0 items-center gap-4 max-md:gap-2">
+                    <span className={`text-[10px] text-white/30 max-md:hidden ${coaching ? 'max-xl:hidden' : ''}`}>
                         Session: {sessionId?.slice(0, 8)}
                     </span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded max-md:hidden ${voiceMode ? 'bg-white/10 text-white/60' : 'bg-white/5 text-white/40'}`}>
+                    <span className={`text-[10px] px-2 py-0.5 rounded max-md:hidden ${coaching ? 'max-xl:hidden' : ''} ${voiceMode ? 'bg-white/10 text-white/60' : 'bg-white/5 text-white/40'}`}>
                         {voiceMode ? '🎤 Voice' : '⌨️ Text'}
                     </span>
                     {phaseLabel && (
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/20 max-md:mr-auto max-md:min-w-0 max-md:truncate" title={phaseLabel}>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/20 max-md:mr-auto min-w-0 truncate" title={phaseLabel}>
                             {phaseLabel}
                         </span>
                     )}
                     <div className="hidden md:block">{statusBadge}</div>
+                    {(coaching || deleteStatus !== 'idle') && (
+                        <VoiceBadge coach={coach} recording={isRecording && voiceMode && !isPaused}
+                            streaming={speechProvider === 'sarvam' && voiceMode}
+                            revoke={revoke} deleteStatus={deleteStatus} />
+                    )}
                 </div>
                 <div className="flex items-center gap-3 max-md:-order-1 max-md:gap-2">
                     {/* Countdown timer — inline in the header (no more floating overlap) */}

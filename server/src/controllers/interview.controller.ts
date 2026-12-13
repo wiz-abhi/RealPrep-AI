@@ -5,6 +5,7 @@ import { buildInitialGreeting, INTERVIEWER_PERSONAS } from '../services/personas
 import { runCode, isRunnable, formatExecutionForPrompt } from '../services/executor';
 import prisma from '../db';
 import { interviewReportSchema, improvementPlanSchema } from '../schemas';
+import { cleanClosedCoaching } from './voiceCoaching.controller';
 
 // ────────────────────────────────────────────────────────────────
 // Helpers
@@ -441,6 +442,7 @@ export const startSession = async (req: Request, res: Response) => {
         }
 
         const requiredCredits = parsedDuration;
+        const voiceCoachingEnabled = req.body.voiceCoaching === true;
 
         // Transactional credit check + deduction + session create.
         // On any failure inside, nothing commits — no orphan credit charges.
@@ -476,6 +478,10 @@ export const startSession = async (req: Request, res: Response) => {
                         type: type.charAt(0).toUpperCase() + type.slice(1),
                         status: 'active',
                         score: 0,
+                        ...(voiceCoachingEnabled && {
+                            voiceCoachingEnabled: true,
+                            voiceCoaching: { create: { turns: [] } },
+                        }),
                         feedback: {
                             systemInstruction: '',
                             skills: [],
@@ -613,6 +619,7 @@ Respond with ONLY a JSON array of strings, like: ["JavaScript", "React", "Node.j
             success: true,
             data: {
                 sessionId: session.id,
+                voiceCoachingEnabled,
                 initialMessage,
                 agentArgs: {
                     initialMessage,
@@ -646,6 +653,7 @@ export const getSession = async (req: Request, res: Response) => {
             data: {
                 sessionId: session.id,
                 status: session.status,
+                voiceCoachingEnabled: session.voiceCoachingEnabled,
                 type: session.type,
                 startedAt: feedback?.startedAt || session.createdAt.toISOString(),
                 durationMinutes: feedback?.durationMinutes || 30,
@@ -829,7 +837,11 @@ export const chat = async (req: Request, res: Response) => {
         const feedback = session.feedback as any;
         await retryDbOperation(() =>
             prisma.transcript.create({
-                data: { sessionId, sender: 'user', text: trimmedMessage },
+                data: {
+                    sessionId, sender: 'user', text: trimmedMessage,
+                    ...(session.voiceCoachingEnabled && req.body.voiceTurnId
+                        ? { voiceTurnId: req.body.voiceTurnId } : {}),
+                },
             })
         );
 
@@ -911,7 +923,11 @@ export const chatStream = async (req: Request, res: Response) => {
         const feedback = session.feedback as any;
         await retryDbOperation(() =>
             prisma.transcript.create({
-                data: { sessionId, sender: 'user', text: trimmedMessage },
+                data: {
+                    sessionId, sender: 'user', text: trimmedMessage,
+                    ...(session.voiceCoachingEnabled && req.body.voiceTurnId
+                        ? { voiceTurnId: req.body.voiceTurnId } : {}),
+                },
             })
         );
 
@@ -1213,6 +1229,8 @@ export const endSessionWithoutReport = async (req: Request, res: Response) => {
             where: { id: sessionId },
             data: {
                 status: 'completed',
+                // Invalidate late uploads in the same write that closes the session.
+                ...(session.voiceCoachingEnabled && { voiceCoachingEnabled: false }),
                 score: 0,
                 feedback: {
                     summary: 'Interview completed without AI evaluation',
@@ -1222,6 +1240,8 @@ export const endSessionWithoutReport = async (req: Request, res: Response) => {
                 },
             },
         });
+
+        if (session.voiceCoachingEnabled) void cleanClosedCoaching(session.id, session.userId);
 
         res.json({
             success: true,
@@ -1376,6 +1396,7 @@ export const getReport = async (req: Request, res: Response) => {
             success: true,
             data: {
                 score: session.score,
+                voiceCoachingEnabled: session.voiceCoachingEnabled,
                 feedback: session.feedback,
                 transcript: session.transcript,
                 createdAt: session.createdAt,

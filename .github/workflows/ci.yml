@@ -23,6 +23,8 @@ jobs:
       - run: npx prisma generate
       - run: npm run typecheck
       - run: npm test
+      - name: Voice coaching signal tests
+        run: node --import tsx --test ../client/tests/voice*.test.mjs
 
   client:
     name: Client — build

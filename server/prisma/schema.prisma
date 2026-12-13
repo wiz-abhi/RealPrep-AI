@@ -71,8 +71,20 @@ model Session {
   createdAt   DateTime @default(now())
 
   transcript  Transcript[]
+  // False for every pre-existing session. Never put coaching data in feedback.
+  voiceCoachingEnabled Boolean @default(false)
+  voiceCoaching VoiceCoaching?
 
   @@index([userId, createdAt])
+}
+
+// Opted-in sessions only. Kept out of hot-path Session / Transcript reads.
+// A revision guard merges concurrent completed answers without locking live chat.
+model VoiceCoaching {
+  sessionId String @id
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  turns Json @default("[]")
+  revision Int @default(0)
 }
 
 model Transcript {
@@ -82,6 +94,8 @@ model Transcript {
   sender    String   // 'user' or 'ai'
   text      String
   timestamp DateTime @default(now())
+  // Opaque correlation only. Never match by message text or array position.
+  voiceTurnId String?
 
   @@index([sessionId, timestamp]) // queried 3-4x per chat turn
 }

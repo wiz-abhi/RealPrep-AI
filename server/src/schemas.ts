@@ -36,6 +36,7 @@ export const verifyPaymentSchema = z.object({
 // ── Interview ──
 export const startSessionSchema = z.object({
     resumeId: z.string().uuid(),
+    voiceCoaching: z.boolean().optional(),
     instructionPrompt: z.string().max(500).optional().nullable(),
     interviewType: z.enum(['technical', 'behavioral', 'systemDesign']).optional(),
     durationMinutes: z.number().int().min(1).max(120).optional(),
@@ -46,6 +47,7 @@ export const startSessionSchema = z.object({
 export const chatSchema = z.object({
     sessionId: z.string().uuid(),
     message: z.string().min(1).max(8000),
+    voiceTurnId: z.string().uuid().optional(),
 }).passthrough();
 
 // Validate newly generated output before handing it to Prisma and the report UI.

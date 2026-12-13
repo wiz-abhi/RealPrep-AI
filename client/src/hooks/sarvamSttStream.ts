@@ -38,6 +38,19 @@ let accumulated = '';
 let onInterim: ((text: string) => void) | null = null;
 let sendBuffer: number[] = []; // Int16 samples awaiting a batch flush
 
+// Optional, passive observer. It never owns the microphone, controls STT, or
+// receives pre-join audio. Batches are handed off only AFTER serialization.
+export type CaptureEvent = 'begin' | 'end' | 'cancel' | Int16Array;
+let observer: ((event: CaptureEvent) => void) | undefined;
+export function observeCapture(fn: NonNullable<typeof observer>) {
+    observer = fn;
+    return () => { if (observer === fn) observer = undefined; };
+}
+function notify(event: CaptureEvent) {
+    try { observer?.(event); } catch { /* Coaching must not interrupt STT. */ }
+}
+export function resetCaptureObserver() { notify('cancel'); }
+
 const sttEnabled = () => localStorage.getItem('sarvam_stt_streaming') !== 'off';
 export const isSttStreamReady = () => ready && sttEnabled();
 
@@ -109,12 +122,13 @@ const attachListeners = (s: NonNullable<ReturnType<typeof getRealtimeSocket>>) =
         }
     });
     s.on('stt:error', (e: any) => {
+        notify('cancel');
         console.warn('STT stream error, will fall back to REST:', e?.message);
         ready = false;
     });
     // Transport drop: without this, isSttStreamReady() stays true and turns
     // stream into a dead socket instead of falling back to REST.
-    s.on('disconnect', () => { ready = false; });
+    s.on('disconnect', () => { ready = false; notify('cancel'); });
     s.on('stt:closed', () => {
         ready = false;
         if (!active) return;
@@ -197,12 +211,14 @@ export async function startSttCapture(onInterimCb: (text: string) => void): Prom
             while (sendBuffer.length >= BATCH_SAMPLES) {
                 const batch = Int16Array.from(sendBuffer.splice(0, BATCH_SAMPLES));
                 s.emit('stt:audio', { pcm: int16ToBase64(batch) });
+                notify(batch);
             }
         };
 
         sourceNode.connect(workletNode);
         // Do NOT connect worklet to destination (we don't want to hear the mic).
         capturing = true;
+        notify('begin');
         return true;
     } catch (err) {
         console.error('startSttCapture failed:', err);
@@ -221,7 +237,9 @@ export async function stopSttCapture(): Promise<string> {
         const batch = Int16Array.from(sendBuffer);
         sendBuffer = [];
         s.emit('stt:audio', { pcm: int16ToBase64(batch) });
+        notify(batch);
     }
+    notify('end');
     try { workletNode?.disconnect(); } catch { /* noop */ }
     try { sourceNode?.disconnect(); } catch { /* noop */ }
     workletNode = null;
@@ -243,6 +261,7 @@ export async function stopSttCapture(): Promise<string> {
 }
 
 export function disconnectSttStream() {
+    notify('cancel');
     active = false;
     capturing = false;
     ready = false;
