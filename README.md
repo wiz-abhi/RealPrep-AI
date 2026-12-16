@@ -1,12 +1,27 @@
-# RealPrep AI 🚀 — v2.0
+<div align="center">
 
-An advanced, AI-powered mock-interview platform with **real-time streaming voice** and **hands-free conversation**. Candidates practice realistic interviews with an AI interviewer that streams its responses as natural speech, runs their code for real, and adapts to how they're doing.
+<img src="client/public/favicon.svg" width="72" height="72" alt="RealPrep AI logo">
 
-> **v2.0** adds streaming interviews with in-browser voice activity detection and barge-in. Sarvam AI is the default for the LLM and speech. Azure OpenAI and Azure Speech can be configured independently.
->
-> **Camera preview.** RealPrep AI v2.0 removed Hume AI facial-expression analysis. The interview webcam displays a local self-view.
+# RealPrep AI
 
----
+**Practice interviews out loud. Get questions tailored to your resume and feedback on every answer.**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](#-license)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=white)](client/package.json)
+[![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933.svg?logo=nodedotjs&logoColor=white)](server/package.json)
+[![RealPrep AI v2.0](https://img.shields.io/badge/version-v2.0-07090C.svg)](client/package.json)
+
+[Features](#-features) · [Quick start](#-quick-start) · [API setup](API_SETUP.md) · [Deployment](#-deployment)
+
+</div>
+
+Upload your resume and choose a technical, behavioral, or system design interview.
+You can interrupt the interviewer to ask a question, run code as you explain your
+solution, and review the transcript alongside a personalized practice plan.
+
+> [!NOTE]
+> RealPrep AI uses Sarvam AI by default. You can configure Azure OpenAI and
+> Azure Speech independently. The camera preview stays on your device.
 
 ## ✨ Features
 
